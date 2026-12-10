@@ -1,0 +1,3099 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Momentum Sudut 3D: Dinamika Rotasi &amp; Giroskop</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --bg-main: #F6F1E3;
+      --bg-card: #FAF6EC;
+      --bg-sec-warm: #EFE8D5;
+      --bg-sec-sage: #E7EFE8;
+      --border-warm: #D5C9B1;
+      --text-main: #2B2620;
+      --text-muted: #5C5346;
+      --accent-terracotta: #B85032;
+      --accent-sage: #4A6B53;
+      --accent-gold: #C88A2B;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+    }
+
+    .font-mono-si {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .vec {
+      position: relative;
+      display: inline-block;
+      font-weight: 700;
+      padding-top: 0.15em;
+    }
+
+    .vec::after {
+      content: '→';
+      position: absolute;
+      top: -0.52em;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.72em;
+      line-height: 1;
+      font-weight: 700;
+    }
+
+    .tab-modul {
+      background: #F2E8DF;
+      color: #2B2620;
+      border: 1px solid #D5C9B1;
+      transition: all 0.16s ease;
+    }
+
+    .tab-modul:hover {
+      background: #E8DACB;
+    }
+
+    .tab-modul.active {
+      background: #B85233;
+      color: #FAF6EB;
+      border-color: #964026;
+      box-shadow: 0 2px 6px rgba(184, 82, 51, 0.24);
+    }
+
+    .tab-sub {
+      background: #FAF6EB;
+      color: #463E34;
+      border: 1px solid #D5C9B1;
+      transition: all 0.15s ease;
+    }
+
+    .tab-sub:hover {
+      background: #EFE7D3;
+    }
+
+    .tab-sub.active {
+      background: #2F6B4F;
+      color: #FAF6EB;
+      border-color: #23523C;
+    }
+
+    #canvas-stage {
+      background: radial-gradient(circle at 50% 42%, #FCF9F0 0%, #EFE7D3 68%, #DFD3B8 100%);
+    }
+
+    .badge-3d {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(250, 246, 235, 0.95);
+      border: 1px solid #C8BA9E;
+      border-left-width: 3.5px;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #2B2620;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(43, 38, 32, 0.14);
+    }
+
+    .warm-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    .warm-scroll::-webkit-scrollbar-track {
+      background: #EFE8D5;
+    }
+
+    .warm-scroll::-webkit-scrollbar-thumb {
+      background: #C5B699;
+      border-radius: 999px;
+    }
+
+    /* Catatan kaki wajib dengan warna merah/hijau/biru pudar yang tetap terbaca jelas */
+    .footer-signature {
+      color: #6B4A42;
+      background: linear-gradient(90deg, rgba(184, 80, 50, 0.11), rgba(74, 107, 83, 0.12), rgba(66, 98, 128, 0.11));
+      border: 1px solid rgba(158, 75, 50, 0.34);
+      font-weight: 600;
+    }
+
+    /* Widget Foto Asli Anti-Gagal (#photo-widget) */
+    #photo-widget {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      width: 278px;
+      z-index: 45;
+      background: #FAF6EC;
+      border: 1.5px solid #9E4B32;
+      border-radius: 12px;
+      box-shadow: 0 8px 22px rgba(43, 38, 32, 0.16);
+      overflow: hidden;
+      transition: width 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .photo-frame {
+      width: 100%;
+      height: 164px;
+      min-height: 164px;
+      background: #E5DCC5;
+      border-radius: 8px;
+      border: 1px solid #D5C9B1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  </style>
+</head>
+<body class="min-h-screen lg:h-screen w-screen flex flex-col lg:overflow-hidden select-none">
+
+  <!-- ==================== 1. BLOCK ATAS: HEADER + 5 TAB MODUL & SUBMENU ==================== -->
+  <header class="bg-[#FAF6EB] border-b border-[#D5C9B1] px-3 py-2 shrink-0 z-20 shadow-xs">
+    <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2">
+      <!-- Identitas Aplikasi -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#B85233] text-[#FAF6EB] flex items-center justify-center shadow-xs shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <ellipse cx="12" cy="15" rx="7" ry="3"></ellipse>
+            <path d="M12 15V3M12 3l-3 3M12 3l3 3" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M12 15l6 2" stroke-linecap="round"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-[#2B2620] leading-tight">
+            Simulasi Interaktif Momentum Sudut
+          </h1>
+          <p class="text-[11px] text-[#5C5346] leading-tight">
+            Kekekalan Momentum Sudut dan Giroskop
+          </p>
+        </div>
+      </div>
+
+      <!-- 5 Tab Modul Utama -->
+      <nav id="main-module-tabs" class="flex flex-wrap gap-1.5" aria-label="Modul Bab 11">
+        <!-- Diisi dinamis oleh JS -->
+      </nav>
+    </div>
+
+    <!-- Baris Submenu -->
+    <div class="mt-2 pt-1.5 border-t border-[#E2D8C3] flex flex-wrap items-center gap-1.5">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-[#5C5346] mr-1">Submenu:</span>
+      <div id="submenu-tabs" class="flex flex-wrap gap-1.5">
+        <!-- Diisi dinamis oleh JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== AREA TENGAH 3 KOLOM: KIRI | CANVAS 3D | KANAN ==================== -->
+  <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+
+    <!-- ==================== 2. BLOCK PANEL KIRI: KONTROL ANIMASI & PARAMETER PROSES ==================== -->
+    <aside class="w-full lg:w-[280px] xl:w-[300px] bg-[#FAF6EB] border-b lg:border-b-0 lg:border-r border-[#D5C9B1] flex flex-col shrink-0 lg:min-h-0">
+      <div class="px-3 py-2 bg-[#F2E8DF] border-b border-[#D5C9B1] flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-[#2B2620] flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-[#B85233]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" stroke-linecap="round"/>
+          </svg>
+          Kontrol Animasi &amp; Proses
+        </h2>
+        <span id="sim-status-pill" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E7EFE8] text-[#2F6B4F] border border-[#B8D1BE]">
+          Aktif (1x)
+        </span>
+      </div>
+
+      <div class="p-3 space-y-3 overflow-y-auto warm-scroll flex-1">
+        <!-- Kontrol Pemutaran: Play/Pause, Step, Reset -->
+        <div class="bg-[#F2E8DF]/75 border border-[#D5C9B1] rounded-lg p-2 space-y-2">
+          <div class="grid grid-cols-3 gap-1.5">
+            <button id="btn-play" class="py-1.5 px-2 rounded-md bg-[#2F6B4F] hover:bg-[#25573F] text-[#FAF6EB] text-[11px] font-semibold flex items-center justify-center gap-1 shadow-xs transition cursor-pointer">
+              <span id="play-symbol">⏸</span>
+              <span id="play-label">Jeda</span>
+            </button>
+            <button id="btn-step" title="Maju 1 Langkah Waktu" class="py-1.5 px-2 rounded-md bg-[#FAF6EB] hover:bg-[#EFE6D2] text-[#2B2620] border border-[#C8BA9E] text-[11px] font-semibold flex items-center justify-center gap-1 transition cursor-pointer">
+              <span>⏭</span>
+              <span>Langkah</span>
+            </button>
+            <button id="btn-reset" class="py-1.5 px-2 rounded-md bg-[#FAF6EB] hover:bg-[#EFE6D2] text-[#2B2620] border border-[#C8BA9E] text-[11px] font-semibold flex items-center justify-center gap-1 transition cursor-pointer">
+              <span>↺</span>
+              <span>Reset</span>
+            </button>
+          </div>
+
+          <!-- Kecepatan Simulasi: 0.25x, 0.5x, 1x, 2x -->
+          <div>
+            <div class="text-[10.5px] font-semibold text-[#5C5346] mb-1">Kecepatan Simulasi</div>
+            <div class="grid grid-cols-4 gap-1">
+              <button data-speed="0.25" class="speed-btn py-1 rounded text-[11px] font-mono-si font-semibold border border-[#C8BA9E] bg-[#FAF6EB] text-[#2B2620] cursor-pointer">0.25x</button>
+              <button data-speed="0.5" class="speed-btn py-1 rounded text-[11px] font-mono-si font-semibold border border-[#C8BA9E] bg-[#FAF6EB] text-[#2B2620] cursor-pointer">0.5x</button>
+              <button data-speed="1" class="speed-btn py-1 rounded text-[11px] font-mono-si font-semibold border border-[#964026] bg-[#B85233] text-[#FAF6EB] cursor-pointer">1x</button>
+              <button data-speed="2" class="speed-btn py-1 rounded text-[11px] font-mono-si font-semibold border border-[#C8BA9E] bg-[#FAF6EB] text-[#2B2620] cursor-pointer">2x</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Parameter Fisika Kontekstual sesuai Submenu -->
+        <div id="context-controls" class="space-y-2.5">
+          <!-- Diisi dinamis oleh JS -->
+        </div>
+
+        <!-- Sakelar Visibilitas Vektor 3D & Helper -->
+        <div class="bg-[#E7EFE8]/75 border border-[#C4D3C6] rounded-lg p-2.5 space-y-1.5">
+          <div class="text-[11px] font-bold text-[#2F6B4F] mb-1">Sakelar Vektor &amp; Panduan 3D</div>
+          <label class="flex items-center justify-between text-[11.5px] text-[#2B2620] cursor-pointer">
+            <span>Vektor Posisi <span class="vec">r</span> (Emas)</span>
+            <input id="chk-vec-r" type="checkbox" checked class="w-3.5 h-3.5 accent-[#2F6B4F] cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between text-[11.5px] text-[#2B2620] cursor-pointer">
+            <span>Vektor Gaya <span class="vec">F</span> / Momentum <span class="vec">p</span></span>
+            <input id="chk-vec-fp" type="checkbox" checked class="w-3.5 h-3.5 accent-[#B85233] cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between text-[11.5px] text-[#2B2620] cursor-pointer">
+            <span>Vektor Torsi <span class="vec">τ</span> / Kecepatan <span class="vec">ω</span></span>
+            <input id="chk-vec-tauw" type="checkbox" checked class="w-3.5 h-3.5 accent-[#2F6B4F] cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between text-[11.5px] text-[#2B2620] cursor-pointer">
+            <span>Vektor Momentum Sudut <span class="vec">L</span></span>
+            <input id="chk-vec-L" type="checkbox" checked class="w-3.5 h-3.5 accent-[#2F6B4F] cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between text-[11.5px] text-[#2B2620] cursor-pointer">
+            <span>Garis Kerja, Jejak &amp; Busur RHR</span>
+            <input id="chk-helpers" type="checkbox" checked class="w-3.5 h-3.5 accent-[#2F6B4F] cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between text-[11.5px] text-[#2B2620] cursor-pointer">
+            <span>Label Penunjuk 3D</span>
+            <input id="chk-labels" type="checkbox" checked class="w-3.5 h-3.5 accent-[#2F6B4F] cursor-pointer" />
+          </label>
+        </div>
+
+        <!-- Preset Sudut Kamera -->
+        <div class="bg-[#FAF6EB] border border-[#D5C9B1] rounded-lg p-2">
+          <div class="text-[11px] font-semibold text-[#5C5346] mb-1.5">Preset Sudut Kamera</div>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-cam="iso" class="cam-preset py-1.5 px-1.5 rounded bg-[#F2E8DF] hover:bg-[#E7D8CB] border border-[#C8BA9E] text-[11px] font-semibold text-[#2B2620] cursor-pointer">Isometrik</button>
+            <button data-cam="top" class="cam-preset py-1.5 px-1.5 rounded bg-[#F2E8DF] hover:bg-[#E7D8CB] border border-[#C8BA9E] text-[11px] font-semibold text-[#2B2620] cursor-pointer">Atas XY</button>
+            <button data-cam="side" class="cam-preset py-1.5 px-1.5 rounded bg-[#F2E8DF] hover:bg-[#E7D8CB] border border-[#C8BA9E] text-[11px] font-semibold text-[#2B2620] cursor-pointer">Samping</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== 3. BLOCK TENGAH: CANVAS 3D HYPERREALISTIC + LABEL + WIDGET FOTO ASLI ==================== -->
+    <section id="canvas-stage" class="flex-1 min-h-[410px] lg:min-h-0 relative">
+      <div id="webgl-host" class="w-full h-full"></div>
+
+      <!-- SVG Garis Penunjuk (Leader Lines) -->
+      <svg id="leader-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+
+      <!-- Layer Badge Label 3D -->
+      <div id="leader-badges" class="absolute inset-0 pointer-events-none overflow-hidden z-15"></div>
+
+      <!-- Indikator Sumbu Koordinat 3D -->
+      <div class="absolute top-3 right-3 z-20 bg-[#FAF6EB]/92 backdrop-blur-xs border border-[#D5C9B1] rounded-lg px-2.5 py-1 text-[10.5px] text-[#2B2620] shadow-xs pointer-events-none">
+        Sumbu: <span class="font-bold text-[#B85233]">+X</span> · <span class="font-bold text-[#2F6B4F]">+Y</span> · <span class="font-bold text-[#8A621C]">+Z (Vertikal)</span>
+      </div>
+
+      <!-- WIDGET FOTO ASLI MELAYANG DI POJOK KIRI BAWAH (#photo-widget) -->
+      <div id="photo-widget">
+        <!-- Header Widget Foto Asli -->
+        <div class="px-2.5 py-1.5 bg-[#EFE8D5] border-b border-[#D5C9B1] flex items-center justify-between gap-1">
+          <div class="flex items-center gap-1 min-w-0">
+            <svg class="w-3.5 h-3.5 text-[#B85032] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+              <circle cx="12" cy="12" r="3.2"></circle>
+            </svg>
+            <span class="text-[10.5px] font-bold text-[#2B2620] truncate">Foto Asli Fenomena</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-next-photo" title="Ganti Foto Asli Berikutnya" class="px-1.5 py-0.5 rounded bg-[#E7EFE8] hover:bg-[#D5E4D7] text-[#2F6B4F] border border-[#B5CBB9] text-[9.5px] font-bold transition cursor-pointer">
+              Foto Lain ↻
+            </button>
+            <button id="btn-zoom-photo" title="Perbesar Foto Asli & Detail Sumber" class="px-1.5 py-0.5 rounded bg-[#F6F1E3] hover:bg-[#E8DFC8] text-[#9E4B32] border border-[#D5C9B1] text-[9.5px] font-bold transition cursor-pointer">
+              Perbesar 🔍
+            </button>
+            <button id="btn-min-photo" title="Perkecil / Buka Foto" class="px-1.5 py-0.5 rounded bg-[#FAF6EC] hover:bg-[#E8DFC8] text-[#2B2620] border border-[#C8BA9E] text-[9.5px] font-bold transition cursor-pointer">
+              Perkecil (−)
+            </button>
+          </div>
+        </div>
+
+        <!-- Isi Widget Foto Asli -->
+        <div id="real-photo-body" class="p-2 space-y-1.5">
+          <div class="photo-frame">
+            <img id="photo-img" referrerpolicy="no-referrer" alt="Foto Asli Fenomena Fisika" />
+            <div id="photo-loader-tag" class="hidden absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#FAF6EC]/94 text-[9.5px] font-semibold text-[#5C5346] border border-[#D5C9B1]">
+              Memuat foto asli...
+            </div>
+            <div id="photo-layer-badge" class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#FAF6EC]/90 text-[9px] font-semibold text-[#4A6B53] border border-[#C4D3C6]">
+              Wikimedia Commons
+            </div>
+          </div>
+          <p id="photo-caption" class="text-[10.5px] leading-snug text-[#2B2620] font-medium"></p>
+          <div class="flex items-center justify-between gap-1 text-[9.5px] text-[#5C5346] pt-0.5 border-t border-[#E6DEC9]">
+            <span id="photo-credit" class="truncate">Sumber: Wikimedia Commons</span>
+            <a id="photo-source-link" href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer" class="text-[#4A6B53] font-semibold hover:underline shrink-0">
+              Sumber ↗
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. BLOCK KANAN: PENJELASAN KONSEP & ANALISIS PROSES DINAMIS ==================== -->
+    <aside class="w-full lg:w-[325px] xl:w-[360px] bg-[#FAF6EB] border-t lg:border-t-0 lg:border-l border-[#D5C9B1] flex flex-col shrink-0 lg:min-h-0">
+      <div class="px-3 py-2 bg-[#E7EFE8] border-b border-[#D5C9B1] flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-[#2F6B4F] flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          Konsep &amp; Analisis Proses
+        </h2>
+        </span>
+      </div>
+
+      <div id="explanation-content" class="p-3 space-y-2.5 overflow-y-auto warm-scroll flex-1 text-xs leading-relaxed text-[#2B2620]">
+        <!-- Diisi dinamis oleh JS -->
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================== 5. BILAH INFORMASI TAMBAHAN HORIZONTAL DI BAGIAN BAWAH ==================== -->
+  <footer class="bg-[#FAF6EB] border-t border-[#D5C9B1] px-3 py-1.5 shrink-0 z-20">
+    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2">
+      <!-- Telemetri Besaran Fisika SI Real-Time -->
+      <div id="telemetry-strip" class="flex flex-wrap items-center gap-1.5">
+        <!-- Kartu SI real-time -->
+      </div>
+
+      <!-- Legenda Warna Vektor + Catatan Kaki Wajib -->
+      <div class="flex flex-wrap items-center justify-between xl:justify-end gap-2">
+        <div class="hidden sm:flex items-center gap-2 text-[10px] text-[#5C5346] bg-[#F4EFE0] border border-[#D5C9B1] rounded-md px-2 py-1">
+          <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#B5812B]"></i><span class="vec">r</span> Posisi</span>
+          <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#B85233]"></i><span class="vec">F</span>/<span class="vec">p</span>/<span class="vec">ω</span></span>
+          <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-full bg-[#2F6B4F]"></i><span class="vec">L</span>/<span class="vec">τ</span></span>
+        </div>
+
+        <div class="footer-signature text-[11px] px-2.5 py-1 rounded-md whitespace-nowrap">
+          Momentum Sudut 3D: Dinamika Rotasi &amp; Giroskop - Zulaikah - Eko
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL PERBESAR FOTO ASLI -->
+  <div id="photo-modal" class="hidden fixed inset-0 z-50 bg-[#2B2620]/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[#FAF6EC] border-2 border-[#9E4B32] rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl">
+      <div class="px-4 py-2.5 bg-[#EFE8D5] border-b border-[#D5C9B1] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#B85032]"></span>
+          <h3 class="text-xs sm:text-sm font-bold text-[#2B2620]">Tampilan Penuh Foto Asli Fenomena</h3>
+        </div>
+        <button id="btn-close-modal" class="px-2.5 py-1 rounded-lg bg-[#B85032] hover:bg-[#963E25] text-[#FAF6EC] text-xs font-bold cursor-pointer">
+          Tutup ✕
+        </button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="w-full max-h-[64vh] rounded-xl overflow-hidden bg-[#E5DCC5] border border-[#D5C9B1] flex items-center justify-center">
+          <img id="photo-modal-img" referrerpolicy="no-referrer" alt="Perbesaran Foto Asli Fenomena" class="w-full max-h-[64vh] object-contain block" />
+        </div>
+        <p id="photo-modal-caption" class="text-xs sm:text-sm text-[#2B2620] font-medium leading-relaxed"></p>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2D8C3] text-[11px] text-[#5C5346]">
+          <span id="photo-modal-credit"></span>
+          <div class="flex items-center gap-2">
+            <button id="btn-modal-next" class="px-2.5 py-1 rounded-md bg-[#E7EFE8] hover:bg-[#D5E4D7] text-[#2F6B4F] border border-[#B5CBB9] font-bold cursor-pointer">
+              Foto Lain ↻
+            </button>
+            <a id="photo-modal-link" href="https://commons.wikimedia.org" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-md bg-[#FAF6EC] hover:bg-[#EFE8D5] text-[#9E4B32] border border-[#D5C9B1] font-bold">
+              Buka Halaman Wikimedia ↗
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- 1. STRUKTUR 5 MODUL & 11 SUBMENU BAB 11 (SERWAY & JEWETT) ----------
+    const MODULES = [
+      {
+        id: '11.1',
+        title: '11.1 Perkalian Vektor & Torsi',
+        submenus: [
+          { id: '1A', name: '1A. Kunci Pas & Baut (τ = r × F)' },
+          { id: '1B', name: '1B. Jajargenjang Cross Product (A × B)' }
+        ]
+      },
+      {
+        id: '11.2',
+        title: '11.2 Momentum Sudut Partikel',
+        submenus: [
+          { id: '2A', name: '2A. Gerak Lurus vs Melingkar (L = r × p)' },
+          { id: '2B', name: '2B. Peseluncur Es & Tiang (Gbr. 11.3)' }
+        ]
+      },
+      {
+        id: '11.3',
+        title: '11.3 Benda Tegar Berotasi',
+        submenus: [
+          { id: '3A', name: '3A. Geometri Momen Inersia (Lz = Iω)' },
+          { id: '3B', name: '3B. Sumbu Simetri vs Batang Miring' }
+        ]
+      },
+      {
+        id: '11.4',
+        title: '11.4 Kekekalan Momentum Sudut',
+        submenus: [
+          { id: '4A', name: '4A. Penari Es Menarik Lengan' },
+          { id: '4B', name: '4B. Tumbukan Dua Cakram' },
+          { id: '4C', name: '4C. Pembalap Motor Miring (Hal. 335)' }
+        ]
+      },
+      {
+        id: '11.5',
+        title: '11.5 Giroskop & Gasing',
+        submenus: [
+          { id: '5A', name: '5A. Presesi Giroskop Berporos' },
+          { id: '5B', name: '5B. Gasing Tradisional & Nutasi' }
+        ]
+      }
+    ];
+
+    // ---------- 2. KATALOG FOTO ASLI WIKIMEDIA COMMONS (3-LAPIS ANTI-GAGAL, TANPA Special:FilePath) ----------
+    const PHOTO_CATALOG = {
+      '1A': {
+        apiQuery: 'wrench bolt nut spanner mechanic',
+        wikiTitles: 'File:Wrench.jpg|File:Hydraulic_torque_wrench_on_a_flange.JPG',
+        caption: 'Kunci pas & baut logam: gaya tegak lurus di ujung lengan panjang memaksimalkan τ = rF sin φ.',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Wrench.jpg/640px-Wrench.jpg',
+            credit: 'Wikimedia Commons — Anton Ehrola (Wrench.jpg)',
+            page: 'https://commons.wikimedia.org/wiki/File:Wrench.jpg'
+          },
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Hydraulic_torque_wrench_on_a_flange.JPG/640px-Hydraulic_torque_wrench_on_a_flange.JPG',
+            credit: 'Wikimedia Commons — Hydraulic torque wrench on a flange',
+            page: 'https://commons.wikimedia.org/wiki/File:Hydraulic_torque_wrench_on_a_flange.JPG'
+          }
+        ]
+      },
+      '1B': {
+        apiQuery: 'torque wrench flange industrial bolt',
+        wikiTitles: 'File:Hydraulic_torque_wrench_on_a_flange.JPG|File:Wrench.jpg',
+        caption: 'Arah putaran kunci torsi menentukan arah vektor perkalian silang (mengencangkan vs melonggarkan baut).',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Hydraulic_torque_wrench_on_a_flange.JPG/640px-Hydraulic_torque_wrench_on_a_flange.JPG',
+            credit: 'Wikimedia Commons — Hydraulic torque wrench on a flange',
+            page: 'https://commons.wikimedia.org/wiki/File:Hydraulic_torque_wrench_on_a_flange.JPG'
+          },
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Wrench.jpg/640px-Wrench.jpg',
+            credit: 'Wikimedia Commons — Anton Ehrola (Wrench.jpg)',
+            page: 'https://commons.wikimedia.org/wiki/File:Wrench.jpg'
+          }
+        ]
+      },
+      '2A': {
+        apiQuery: 'figure skater ice skating glide',
+        wikiTitles: 'File:Vise_&_Trent_Spin_-_2006_Skate_Canada.jpg|File:Yuki_Nishino_Spin_2008_Junior_Worlds.jpg',
+        caption: 'Atlet seluncur es meluncur dengan momentum linear p: terhadap poros di luar lintasan ia memiliki L = mvd.',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Vise_%26_Trent_Spin_-_2006_Skate_Canada.jpg/640px-Vise_%26_Trent_Spin_-_2006_Skate_Canada.jpg',
+            credit: 'Wikimedia Commons — Caroline Paré (Skate Canada)',
+            page: 'https://commons.wikimedia.org/wiki/File:Vise_%26_Trent_Spin_-_2006_Skate_Canada.jpg'
+          }
+        ]
+      },
+      '2B': {
+        apiQuery: 'figure skating pair spin ice',
+        wikiTitles: 'File:Vise_&_Trent_Spin_-_2006_Skate_Canada.jpg',
+        caption: 'Peseluncur es meluncur lurus lalu berayun melingkar: jarak tegak lurus d menjaga L = mvd tetap kekal.',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Vise_%26_Trent_Spin_-_2006_Skate_Canada.jpg/640px-Vise_%26_Trent_Spin_-_2006_Skate_Canada.jpg',
+            credit: 'Wikimedia Commons — Caroline Paré (Skate Canada)',
+            page: 'https://commons.wikimedia.org/wiki/File:Vise_%26_Trent_Spin_-_2006_Skate_Canada.jpg'
+          }
+        ]
+      },
+      '3A': {
+        apiQuery: 'flywheel steam engine industrial wheel',
+        wikiTitles: 'File:Flywheel_of_the_Boulton-Watt_steam_engine_(4803665199).jpg',
+        caption: 'Roda gila (flywheel) besi tua: massa di lingkar luar memperbesar momen inersia I dan momentum sudut L = Iω.',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Flywheel_of_the_Boulton-Watt_steam_engine_%284803665199%29.jpg/640px-Flywheel_of_the_Boulton-Watt_steam_engine_%284803665199%29.jpg',
+            credit: 'Wikimedia Commons — Flywheel of the Boulton-Watt steam engine',
+            page: 'https://commons.wikimedia.org/wiki/File:Flywheel_of_the_Boulton-Watt_steam_engine_(4803665199).jpg'
+          }
+        ]
+      },
+      '3B': {
+        apiQuery: 'turbine rotor wheel axle metal',
+        wikiTitles: 'File:Flywheel_of_the_Boulton-Watt_steam_engine_(4803665199).jpg',
+        caption: 'Roda gila berporos: jika sumbu putar tidak berimpit dengan sumbu simetri, vektor L berpresesi terhadap ω.',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Flywheel_of_the_Boulton-Watt_steam_engine_%284803665199%29.jpg/640px-Flywheel_of_the_Boulton-Watt_steam_engine_%284803665199%29.jpg',
+            credit: 'Wikimedia Commons — Rotating Flywheel Assembly',
+            page: 'https://commons.wikimedia.org/wiki/File:Flywheel_of_the_Boulton-Watt_steam_engine_(4803665199).jpg'
+          }
+        ]
+      },
+      '4A': {
+        apiQuery: 'figure skating upright spin pirouette',
+        wikiTitles: 'File:Yuki_Nishino_Spin_2008_Junior_Worlds.jpg',
+        caption: 'Pirouette penari es: menarik lengan & kaki mendekati sumbu putar memperkecil I sehingga ω melonjak (Iiωi = Ifωf).',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Yuki_Nishino_Spin_2008_Junior_Worlds.jpg/640px-Yuki_Nishino_Spin_2008_Junior_Worlds.jpg',
+            credit: 'Wikimedia Commons — David W. Carmichael (Yuki Nishino Spin)',
+            page: 'https://commons.wikimedia.org/wiki/File:Yuki_Nishino_Spin_2008_Junior_Worlds.jpg'
+          }
+        ]
+      },
+      '4B': {
+        apiQuery: 'turntable vinyl platter record player',
+        wikiTitles: 'File:McIntosh_MT10_Turntable.jpg',
+        caption: 'Piringan putar (turntable): saat piringan kedua dijatuhkan koaksial ke atas piringan berputar, L total tetap kekal.',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/McIntosh_MT10_Turntable.jpg/640px-McIntosh_MT10_Turntable.jpg',
+            credit: 'Wikimedia Commons — McIntosh MT10 Turntable',
+            page: 'https://commons.wikimedia.org/wiki/File:McIntosh_MT10_Turntable.jpg'
+          }
+        ]
+      },
+      '4C': {
+        apiQuery: 'motorcycle racing corner lean track',
+        wikiTitles: 'File:Marquez_Agostini_2022.jpg',
+        caption: 'Pembalap motor miring di tikungan: torsi akibat kemiringan membelokkan vektor L roda untuk berbelok.',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Marquez_Agostini_2022.jpg/640px-Marquez_Agostini_2022.jpg',
+            credit: 'Wikimedia Commons — Marquez Agostini 2022',
+            page: 'https://commons.wikimedia.org/wiki/File:Marquez_Agostini_2022.jpg'
+          }
+        ]
+      },
+      '5A': {
+        apiQuery: 'gyroscope brass wheel precession physics',
+        wikiTitles: 'File:Gyroscope.jpg',
+        caption: 'Giroskop logam nyata berporos: putaran cepat rotor menghasilkan L besar sehingga torsi gravitasi memicu presesi ωp.',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Gyroscope.jpg/640px-Gyroscope.jpg',
+            credit: 'Wikimedia Commons — Danielbaise (Gyroscope.jpg)',
+            page: 'https://commons.wikimedia.org/wiki/File:Gyroscope.jpg'
+          }
+        ]
+      },
+      '5B': {
+        apiQuery: 'wooden spinning top toy',
+        wikiTitles: 'File:Old_wooden_spinning_top,_Italy.jpg|File:Top,_spinning_(AM_69788-1).jpg',
+        caption: 'Gasing kayu tradisional: stabilitas spin melawan gravitasi disertai presesi kerucut sumbu putarnya (Hal. 293).',
+        directUrls: [
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Old_wooden_spinning_top%2C_Italy.jpg/640px-Old_wooden_spinning_top%2C_Italy.jpg',
+            credit: 'Wikimedia Commons — Albarubescens (Old wooden spinning top)',
+            page: 'https://commons.wikimedia.org/wiki/File:Old_wooden_spinning_top,_Italy.jpg'
+          },
+          {
+            url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Top%2C_spinning_%28AM_69788-1%29.jpg/640px-Top%2C_spinning_%28AM_69788-1%29.jpg',
+            credit: 'Wikimedia Commons — Auckland Museum (Wooden spinning top)',
+            page: 'https://commons.wikimedia.org/wiki/File:Top,_spinning_(AM_69788-1).jpg'
+          }
+        ]
+      }
+    };
+
+    const photoGalleryCache = {};
+    let currentPhotoIndex = 0;
+    let activePhotoLoadToken = 0;
+
+    // ---------- 3. STATE APLIKASI ----------
+    const state = {
+      modId: '11.1',
+      subId: '1A',
+      playing: true,
+      speed: 1,
+      time: 0,
+      showVecR: true,
+      showVecFP: true,
+      showVecTauW: true,
+      showVecL: true,
+      showHelpers: true,
+      showLabels: true,
+      photoMinimized: false,
+
+      params: {
+        // 1A: Kunci Pas & Baut
+        r_1a: 0.40,
+        F_1a: 45,
+        phi_1a: 90,
+
+        // 1B: Jajargenjang A x B
+        A_1b: 3.0,
+        B_1b: 2.5,
+        theta_1b: 60,
+        mode_1b: 'AxB',
+
+        // 2A: Partikel Lurus vs Melingkar
+        path_2a: 'straight',
+        m_2a: 2.0,
+        v_2a: 3.5,
+        d_2a: 2.0,
+
+        // 2B: Peseluncur Es Menggapai Tiang (Gbr. 11.3)
+        m_2b: 60,
+        v_2b: 4.0,
+        d_2b: 1.8,
+        grab_2b: true,
+
+        // 3A: Geometri Momen Inersia
+        shape_3a: 'disk',
+        M_3a: 4.0,
+        R_3a: 1.3,
+        w_3a: 3.0,
+
+        // 3B: Sumbu Simetri vs Batang Miring (L vs ω)
+        tilt_3b: 32,
+        m_3b: 1.5,
+        r_3b: 1.4,
+        w_3b: 2.6,
+
+        // 4A: Penari Es Menarik Lengan
+        rArm_4a: 0.85,
+        mDumb_4a: 3.0,
+        L0_4a: 12.0,
+
+        // 4B: Tumbukan Inelastis Dua Cakram
+        I1_4b: 4.5,
+        I2_4b: 2.5,
+        w1_4b: 4.2,
+        dropped_4b: false,
+        dropProg_4b: 0,
+
+        // 4C: Pembalap Motor Miring
+        v_4c: 26,
+        lean_4c: 30,
+
+        // 5A: Presesi Giroskop Berporos
+        wSpin_5a: 50,
+        r_5a: 0.18,
+        M_5a: 1.5,
+        I_5a: 0.012,
+
+        // 5B: Gasing Tradisional & Stabilitas Spin
+        wSpin_5b: 44,
+        tilt_5b: 22,
+        nut_5b: 5
+      }
+    };
+
+    let scene, camera, renderer, controls;
+    let stageGroup;
+    let sceneRefs = {};
+    let labelAnchors = [];
+    const clock = new THREE.Clock();
+    const textureStore = {};
+
+    // ---------- 4. UTILITAS MATERIAL PBR, OUTLINE 3D & TEKSTUR PROSEDURAL ----------
+    function darkerColor(hex, factor = 0.36) {
+      const c = new THREE.Color(hex);
+      c.multiplyScalar(factor);
+      return c;
+    }
+
+    function applyMatchingOutline(mesh, baseHex, hullScale = 1.045, sharpEdges = false) {
+      const outlineMat = new THREE.MeshBasicMaterial({
+        color: darkerColor(baseHex, 0.35),
+        side: THREE.BackSide
+      });
+      const hull = new THREE.Mesh(mesh.geometry, outlineMat);
+      hull.scale.setScalar(hullScale);
+      hull.renderOrder = -1;
+      mesh.add(hull);
+
+      if (sharpEdges) {
+        const edgeGeo = new THREE.EdgesGeometry(mesh.geometry, 30);
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: darkerColor(baseHex, 0.28),
+          transparent: true,
+          opacity: 0.75
+        });
+        mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));
+      }
+      return mesh;
+    }
+
+    function getProceduralTex(kind) {
+      if (textureStore[kind]) return textureStore[kind];
+      const cvs = document.createElement('canvas');
+      cvs.width = 512;
+      cvs.height = 512;
+      const ctx = cvs.getContext('2d');
+
+      if (kind === 'oakTable') {
+        ctx.fillStyle = '#D9C7A3';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let y = 0; y < 512; y += 2) {
+          const wave = Math.sin(y * 0.045) * 14;
+          ctx.fillStyle = y % 4 === 0 ? 'rgba(138, 102, 54, 0.11)' : 'rgba(250, 240, 220, 0.12)';
+          ctx.fillRect(0, y, 512, 1.5);
+          ctx.beginPath();
+          ctx.strokeStyle = 'rgba(116, 82, 38, 0.09)';
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(170, y + wave, 340, y - wave, 512, y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(72, 58, 38, 0.24)';
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 512; g += 32) {
+          ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(512, g); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(184, 82, 51, 0.34)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(256, 256, 130, 0, Math.PI * 2); ctx.stroke();
+        for (let deg = 0; deg < 360; deg += 15) {
+          const rad = (deg * Math.PI) / 180;
+          ctx.beginPath();
+          ctx.moveTo(256 + Math.cos(rad) * 120, 256 + Math.sin(rad) * 120);
+          ctx.lineTo(256 + Math.cos(rad) * 135, 256 + Math.sin(rad) * 135);
+          ctx.stroke();
+        }
+      } else if (kind === 'brushedSteel') {
+        ctx.fillStyle = '#B9C1C7';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 2400; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(60,68,75,0.09)';
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 48, 1);
+        }
+      } else if (kind === 'turnedBrass') {
+        const g = ctx.createRadialGradient(256, 256, 14, 256, 256, 256);
+        g.addColorStop(0, '#E7C87E');
+        g.addColorStop(0.58, '#C89B42');
+        g.addColorStop(1, '#9E7426');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(74, 48, 10, 0.35)';
+        ctx.lineWidth = 2;
+        for (let r = 40; r <= 235; r += 38) {
+          ctx.beginPath(); ctx.arc(256, 256, r, 0, Math.PI * 2); ctx.stroke();
+        }
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          ctx.strokeStyle = i % 3 === 0 ? 'rgba(60, 38, 8, 0.78)' : 'rgba(60, 38, 8, 0.32)';
+          ctx.lineWidth = i % 3 === 0 ? 4 : 2;
+          ctx.beginPath();
+          ctx.moveTo(256 + Math.cos(a) * 28, 256 + Math.sin(a) * 28);
+          ctx.lineTo(256 + Math.cos(a) * 246, 256 + Math.sin(a) * 246);
+          ctx.stroke();
+        }
+      } else if (kind === 'iceRink') {
+        const g = ctx.createRadialGradient(256, 256, 20, 256, 256, 265);
+        g.addColorStop(0, '#EDF3F4');
+        g.addColorStop(0.72, '#DAE6E8');
+        g.addColorStop(1, '#C6D6D9');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(255,255,255,0.48)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 95; i++) {
+          ctx.beginPath();
+          ctx.arc(Math.random() * 512, Math.random() * 512, 28 + Math.random() * 85, 0.2, 1.8);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(184, 82, 51, 0.36)';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(256, 256, 175, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(47, 107, 79, 0.34)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(256, 256, 95, 0, Math.PI * 2); ctx.stroke();
+      } else if (kind === 'asphaltTrack') {
+        ctx.fillStyle = '#57534D';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 3200; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(250,246,235,0.06)' : 'rgba(25,22,18,0.14)';
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+        }
+        ctx.strokeStyle = '#FAF6EB';
+        ctx.lineWidth = 5;
+        ctx.setLineDash([22, 18]);
+        ctx.beginPath(); ctx.arc(256, 256, 182, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        for (let i = 0; i < 36; i++) {
+          ctx.strokeStyle = i % 2 === 0 ? '#B85233' : '#FAF6EB';
+          ctx.lineWidth = 12;
+          ctx.beginPath();
+          ctx.arc(256, 256, 132, (i / 36) * Math.PI * 2, ((i + 1) / 36) * Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(cvs);
+      tex.anisotropy = 4;
+      textureStore[kind] = tex;
+      return tex;
+    }
+
+    function p2t(px, py, pz) {
+      return new THREE.Vector3(px, pz, -py);
+    }
+
+    function createFloorStage(texKind = 'oakTable', radius = 7.0) {
+      const geo = new THREE.CylinderGeometry(radius, radius * 1.018, 0.18, 56);
+      const mat = new THREE.MeshStandardMaterial({
+        map: getProceduralTex(texKind),
+        roughness: texKind === 'iceRink' ? 0.16 : 0.68,
+        metalness: texKind === 'iceRink' ? 0.08 : 0.06
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = -0.09;
+      mesh.receiveShadow = true;
+      applyMatchingOutline(mesh, texKind === 'iceRink' ? 0x99B0B4 : 0xA89674, 1.006, false);
+      return mesh;
+    }
+
+    function createCoordAxes(len = 3.5) {
+      const g = new THREE.Group();
+      const mkLine = (end, hex) => {
+        const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.01, 0), end]);
+        return new THREE.Line(geo, new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 0.68 }));
+      };
+      g.add(mkLine(p2t(len, 0, 0.01), 0xB85233));
+      g.add(mkLine(p2t(0, len, 0.01), 0x2F6B4F));
+      g.add(mkLine(p2t(0, 0, len), 0xA87628));
+      return g;
+    }
+
+    function createArrow3D(hexColor, shaftRad = 0.052) {
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: hexColor,
+        roughness: 0.32,
+        metalness: 0.25
+      });
+
+      const shaftGeo = new THREE.CylinderGeometry(shaftRad, shaftRad, 1, 16);
+      shaftGeo.translate(0, 0.5, 0);
+      const shaft = new THREE.Mesh(shaftGeo, mat);
+      shaft.castShadow = true;
+      applyMatchingOutline(shaft, hexColor, 1.18, false);
+
+      const headGeo = new THREE.ConeGeometry(shaftRad * 2.55, 0.32, 18);
+      headGeo.translate(0, 0.16, 0);
+      const head = new THREE.Mesh(headGeo, mat);
+      head.castShadow = true;
+      applyMatchingOutline(head, hexColor, 1.12, false);
+
+      grp.add(shaft, head);
+      grp.userData = { shaft, head };
+      return grp;
+    }
+
+    function updateArrow3D(arrowGrp, origin, vecDir, visible = true) {
+      const len = vecDir.length();
+      if (!visible || len < 0.04) {
+        arrowGrp.visible = false;
+        return;
+      }
+      arrowGrp.visible = true;
+      arrowGrp.position.copy(origin);
+
+      const dir = vecDir.clone().normalize();
+      arrowGrp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+
+      const headLen = Math.min(0.34, len * 0.36);
+      const shaftLen = Math.max(0.02, len - headLen);
+      arrowGrp.userData.shaft.scale.set(1, shaftLen, 1);
+      arrowGrp.userData.head.position.set(0, shaftLen, 0);
+      arrowGrp.userData.head.scale.set(1, headLen / 0.32, 1);
+    }
+
+    function createRightHandArc(hexColor = 0x2F6B4F, radius = 0.65) {
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: hexColor, roughness: 0.35 });
+      const torus = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.022, 10, 28, Math.PI * 1.45), mat);
+      torus.rotation.x = Math.PI / 2;
+      applyMatchingOutline(torus, hexColor, 1.25, false);
+
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.16, 12), mat);
+      const endAng = Math.PI * 1.45;
+      tip.position.set(Math.cos(endAng) * radius, 0, Math.sin(endAng) * radius);
+      tip.rotation.x = Math.PI / 2;
+      tip.rotation.z = -endAng;
+      grp.add(torus, tip);
+      return grp;
+    }
+
+    // ---------- 5. INISIALISASI ENGINE THREE.JS ----------
+    function initEngine() {
+      const host = document.getElementById('webgl-host');
+      scene = new THREE.Scene();
+
+      const w = host.clientWidth || 640;
+      const h = host.clientHeight || 420;
+      camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 120);
+      camera.position.set(5.5, 4.6, 6.0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      host.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.minDistance = 2.2;
+      controls.maxDistance = 22;
+      controls.maxPolarAngle = Math.PI * 0.495;
+
+      const hemiLight = new THREE.HemisphereLight(0xFFFDF5, 0xB8AA8F, 0.94);
+      hemiLight.position.set(0, 12, 0);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xFFF6E5, 1.15);
+      keyLight.position.set(7, 12, 8);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 35;
+      keyLight.shadow.camera.left = -8;
+      keyLight.shadow.camera.right = 8;
+      keyLight.shadow.camera.top = 8;
+      keyLight.shadow.camera.bottom = -8;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0xDCEAE5, 0.55);
+      rimLight.position.set(-8, 6, -7);
+      scene.add(rimLight);
+
+      stageGroup = new THREE.Group();
+      scene.add(stageGroup);
+
+      const onResize = () => {
+        const nw = host.clientWidth;
+        const nh = host.clientHeight;
+        if (nw > 0 && nh > 0) {
+          camera.aspect = nw / nh;
+          camera.updateProjectionMatrix();
+          renderer.setSize(nw, nh);
+        }
+      };
+      window.addEventListener('resize', onResize);
+      if (window.ResizeObserver) new ResizeObserver(onResize).observe(host);
+    }
+
+    function applyCameraPreset(preset) {
+      if (preset === 'iso') {
+        camera.position.set(5.4, 4.5, 5.8);
+        controls.target.set(0, 0.75, 0);
+      } else if (preset === 'top') {
+        camera.position.set(0.01, 9.2, 0.15);
+        controls.target.set(0, 0, 0);
+      } else if (preset === 'side') {
+        camera.position.set(0.1, 2.1, 8.2);
+        controls.target.set(0, 0.85, 0);
+      }
+      controls.update();
+    }
+
+    function resetStage() {
+      while (stageGroup.children.length > 0) {
+        stageGroup.remove(stageGroup.children[0]);
+      }
+      sceneRefs = {};
+      labelAnchors = [];
+      state.time = 0;
+    }
+
+    function buildSubmenuScene() {
+      resetStage();
+      const badge = document.getElementById('subbab-badge');
+      if (badge) badge.textContent = `Subbab ${state.modId}`;
+
+      switch (state.subId) {
+        case '1A': build1A_WrenchBolt(); break;
+        case '1B': build1B_Parallelogram(); break;
+        case '2A': build2A_LinearVsCircular(); break;
+        case '2B': build2B_SkaterPole(); break;
+        case '3A': build3A_InertiaShapes(); break;
+        case '3B': build3B_SkewedRod(); break;
+        case '4A': build4A_IceDancer(); break;
+        case '4B': build4B_TwoDisksCollision(); break;
+        case '4C': build4C_MotorcycleLean(); break;
+        case '5A': build5A_GyroscopePrecession(); break;
+        case '5B': build5B_SpinningTop(); break;
+        default: build1A_WrenchBolt();
+      }
+
+      stepPhysics(0);
+      renderRightExplanation();
+      loadRealPhotosForSubmenu(state.subId);
+    }
+
+    // ============================================================================
+    // 9. WIDGET FOTO ASLI 3-LAPIS ANTI-GAGAL (CDN + WIKIMEDIA API + FALLBACK STUDIO)
+    // ============================================================================
+    function renderStudioPhotoFallback(subId) {
+      const cvs = document.createElement('canvas');
+      cvs.width = 640;
+      cvs.height = 400;
+      const ctx = cvs.getContext('2d');
+
+      // Latar studio fotorealistik hangat dengan vignette lembut
+      const bg = ctx.createRadialGradient(320, 175, 30, 320, 200, 390);
+      bg.addColorStop(0, '#F8F2E4');
+      bg.addColorStop(0.62, '#DFD3B8');
+      bg.addColorStop(1, '#9A8B70');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 640, 400);
+
+      // Permukaan meja laboratorium / lintasan dengan bayangan kontak
+      const floor = ctx.createLinearGradient(0, 255, 0, 400);
+      floor.addColorStop(0, subId === '2A' || subId === '2B' || subId === '4A' ? '#CBDCE0' : (subId === '4C' ? '#5A554E' : '#C9B794'));
+      floor.addColorStop(1, subId === '2A' || subId === '2B' || subId === '4A' ? '#9EB7BD' : (subId === '4C' ? '#38342F' : '#8D7A58'));
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, 265, 640, 135);
+
+      ctx.fillStyle = 'rgba(35, 28, 20, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(320, 318, 175, 26, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (subId === '1A' || subId === '1B') {
+        // Kunci pas krom & baut heksagonal makro studio
+        const steel = ctx.createLinearGradient(130, 140, 510, 280);
+        steel.addColorStop(0, '#E8EEF2');
+        steel.addColorStop(0.45, '#9AA4AC');
+        steel.addColorStop(0.75, '#DFE6EB');
+        steel.addColorStop(1, '#6C757D');
+        ctx.fillStyle = steel;
+        ctx.beginPath();
+        ctx.roundRect(190, 198, 310, 34, 14);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(195, 215, 52, 0.45, Math.PI * 2 - 0.45);
+        ctx.fill();
+        ctx.fillStyle = '#B9A785';
+        ctx.beginPath();
+        ctx.arc(195, 215, 24, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (subId === '5A' || subId === '3A' || subId === '3B' || subId === '4B') {
+        // Giroskop / roda gila kuningan berporos baja
+        const brass = ctx.createLinearGradient(210, 95, 430, 290);
+        brass.addColorStop(0, '#F4DC99');
+        brass.addColorStop(0.5, '#C59338');
+        brass.addColorStop(1, '#7C5717');
+        ctx.strokeStyle = '#5C646B';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(320, 75);
+        ctx.lineTo(320, 315);
+        ctx.stroke();
+        ctx.strokeStyle = brass;
+        ctx.lineWidth = 24;
+        ctx.beginPath();
+        ctx.ellipse(320, 195, 118, 62, -0.18, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (subId === '5B') {
+        // Gasing kayu & cincin kuningan berputar
+        const wood = ctx.createLinearGradient(250, 120, 390, 270);
+        wood.addColorStop(0, '#D8A96B');
+        wood.addColorStop(0.55, '#9F6A32');
+        wood.addColorStop(1, '#5D3A16');
+        ctx.fillStyle = wood;
+        ctx.beginPath();
+        ctx.moveTo(235, 165);
+        ctx.lineTo(405, 165);
+        ctx.lineTo(320, 312);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#C89B42';
+        ctx.fillRect(232, 152, 176, 16);
+      } else if (subId === '4C') {
+        // Roda balap & aspal miring di tikungan
+        ctx.strokeStyle = '#B85032';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(320, 360, 240, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(320, 215);
+        ctx.rotate(-0.42);
+        ctx.strokeStyle = '#25221E';
+        ctx.lineWidth = 26;
+        ctx.beginPath();
+        ctx.arc(0, 28, 64, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#B85032';
+        ctx.fillRect(-52, -55, 104, 48);
+        ctx.restore();
+      } else {
+        // Peseluncur es & lintasan es refleksi studio
+        ctx.fillStyle = '#2F6B4F';
+        ctx.beginPath();
+        ctx.ellipse(320, 185, 26, 68, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#E6C4A2';
+        ctx.beginPath();
+        ctx.arc(328, 102, 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Sorotan bokeh studio hangat
+      ctx.fillStyle = 'rgba(255, 250, 236, 0.28)';
+      ctx.beginPath();
+      ctx.arc(125, 82, 42, 0, Math.PI * 2);
+      ctx.arc(520, 96, 30, 0, Math.PI * 2);
+      ctx.fill();
+
+      return cvs.toDataURL('image/png');
+    }
+
+    function appendUniquePhoto(subId, entry) {
+      if (!entry || !entry.url) return;
+      if (entry.url.includes('Special:FilePath')) return;
+      if (!photoGalleryCache[subId]) photoGalleryCache[subId] = [];
+      const exists = photoGalleryCache[subId].some(item => item.url === entry.url);
+      if (!exists) {
+        photoGalleryCache[subId].push(entry);
+      }
+    }
+
+    async function loadRealPhotosForSubmenu(subId) {
+      const cat = PHOTO_CATALOG[subId] || PHOTO_CATALOG['1A'];
+      currentPhotoIndex = 0;
+
+      if (!photoGalleryCache[subId]) {
+        photoGalleryCache[subId] = [];
+        (cat.directUrls || []).forEach(u => appendUniquePhoto(subId, u));
+      }
+
+      displayCurrentPhoto(subId);
+
+      const loaderTag = document.getElementById('photo-loader-tag');
+      loaderTag.classList.remove('hidden');
+
+      // Lapis 1 Paralel: Ambil URL thumbnail resmi dari judul file Wikimedia & hasil pencarian API
+      const exactTitleReq = cat.wikiTitles
+        ? fetch(`https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(cat.wikiTitles)}&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=640&format=json&origin=*`)
+            .then(r => r.ok ? r.json() : null)
+            .catch(() => null)
+        : Promise.resolve(null);
+
+      const searchReq = fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+${encodeURIComponent(cat.apiQuery)}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=640&format=json&origin=*`)
+        .then(r => r.ok ? r.json() : null)
+        .catch(() => null);
+
+      try {
+        const [exactJson, searchJson] = await Promise.all([exactTitleReq, searchReq]);
+        const ingestPages = (jsonObj) => {
+          const pages = jsonObj?.query?.pages ? Object.values(jsonObj.query.pages) : [];
+          pages.forEach((pg) => {
+            const info = pg.imageinfo && pg.imageinfo[0];
+            if (!info) return;
+            const rawUrl = info.thumburl || info.url || '';
+            if (/\.(jpe?g|png)(\?|$)/i.test(rawUrl)) {
+              const cleanTitle = (pg.title || '').replace(/^File:/i, '').replace(/\.[^.]+$/, '');
+              appendUniquePhoto(subId, {
+                url: rawUrl,
+                credit: `Wikimedia Commons — ${cleanTitle}`,
+                page: info.descriptionurl || 'https://commons.wikimedia.org'
+              });
+            }
+          });
+        };
+
+        ingestPages(exactJson);
+        ingestPages(searchJson);
+
+        // Jika foto pertama sebelumnya gagal sebelum API selesai, segera muat hasil API pertama
+        const imgEl = document.getElementById('photo-img');
+        if (state.subId === subId && imgEl && imgEl.dataset.fallbackActive === '1' && photoGalleryCache[subId].length > 0) {
+          currentPhotoIndex = 0;
+          displayCurrentPhoto(subId);
+        }
+      } finally {
+        loaderTag.classList.add('hidden');
+      }
+    }
+
+    function displayCurrentPhoto(subId, attemptCount = 0) {
+      const cat = PHOTO_CATALOG[subId] || PHOTO_CATALOG['1A'];
+      const list = photoGalleryCache[subId] || [];
+      const token = ++activePhotoLoadToken;
+
+      const imgEl = document.getElementById('photo-img');
+      const capEl = document.getElementById('photo-caption');
+      const credEl = document.getElementById('photo-credit');
+      const linkEl = document.getElementById('photo-source-link');
+      const badgeEl = document.getElementById('photo-layer-badge');
+
+      capEl.textContent = cat.caption;
+
+      // Lapis 3: Jika semua URL foto eksternal gagal/offline, tampilkan render studio fotorealistik 640x400
+      if (list.length === 0 || attemptCount >= list.length) {
+        const fallbackDataUrl = renderStudioPhotoFallback(subId);
+        imgEl.onerror = null;
+        imgEl.onload = null;
+        imgEl.dataset.fallbackActive = '1';
+        imgEl.src = fallbackDataUrl;
+        credEl.textContent = 'Render Studio Fotorealistik (Mode Offline)';
+        linkEl.href = 'https://commons.wikimedia.org';
+        if (badgeEl) badgeEl.textContent = 'Studio Render 640×400';
+        syncModalPhoto();
+        return;
+      }
+
+      const idx = ((currentPhotoIndex % list.length) + list.length) % list.length;
+      const item = list[idx];
+      imgEl.dataset.fallbackActive = '0';
+      credEl.textContent = item.credit;
+      linkEl.href = item.page;
+      if (badgeEl) badgeEl.textContent = `Foto Asli (${idx + 1}/${list.length})`;
+
+      let settled = false;
+      const tryNextBackup = () => {
+        if (settled || token !== activePhotoLoadToken || state.subId !== subId) return;
+        settled = true;
+        currentPhotoIndex = (idx + 1) % list.length;
+        displayCurrentPhoto(subId, attemptCount + 1);
+      };
+
+      // Timeout 5 detik jika CDN lambat/terhambat di iframe
+      const timer = setTimeout(tryNextBackup, 5000);
+
+      imgEl.onload = () => {
+        if (settled || token !== activePhotoLoadToken) return;
+        clearTimeout(timer);
+        if (imgEl.naturalWidth === 0) {
+          tryNextBackup();
+          return;
+        }
+        settled = true;
+        syncModalPhoto();
+      };
+
+      imgEl.onerror = () => {
+        clearTimeout(timer);
+        tryNextBackup();
+      };
+
+      imgEl.src = item.url;
+      syncModalPhoto();
+    }
+
+    function syncModalPhoto() {
+      const modal = document.getElementById('photo-modal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      const imgEl = document.getElementById('photo-img');
+      document.getElementById('photo-modal-img').src = imgEl.src;
+      document.getElementById('photo-modal-caption').textContent = document.getElementById('photo-caption').textContent;
+      document.getElementById('photo-modal-credit').textContent = document.getElementById('photo-credit').textContent;
+      document.getElementById('photo-modal-link').href = document.getElementById('photo-source-link').href;
+    }
+
+    // --- 1A: Kunci Pas & Baut 3D (τ = r × F) ---
+    function build1A_WrenchBolt() {
+      stageGroup.add(createFloorStage('oakTable', 6.5));
+      stageGroup.add(createCoordAxes(3.4));
+
+      const steelMat = new THREE.MeshStandardMaterial({
+        map: getProceduralTex('brushedSteel'),
+        roughness: 0.28,
+        metalness: 0.82
+      });
+
+      const flange = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.16, 2.5), steelMat);
+      flange.receiveShadow = true;
+      flange.castShadow = true;
+      applyMatchingOutline(flange, 0x7A838A, 1.02, true);
+      stageGroup.add(flange);
+
+      const boltGroup = new THREE.Group();
+      const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.08, 28), steelMat);
+      washer.position.y = 0.12;
+      applyMatchingOutline(washer, 0x6E777E, 1.04, false);
+      const hexBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 6), steelMat);
+      hexBolt.position.y = 0.26;
+      hexBolt.castShadow = true;
+      applyMatchingOutline(hexBolt, 0x6E777E, 1.05, true);
+      boltGroup.add(washer, hexBolt);
+      stageGroup.add(boltGroup);
+
+      const wrenchGroup = new THREE.Group();
+      wrenchGroup.position.y = 0.26;
+      const chromeMat = new THREE.MeshPhysicalMaterial({
+        color: 0xD4DCE2,
+        roughness: 0.18,
+        metalness: 0.9,
+        clearcoat: 0.4
+      });
+      const jaw = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.1, 14, 24, Math.PI * 1.55), chromeMat);
+      jaw.rotation.x = Math.PI / 2;
+      jaw.rotation.z = -Math.PI * 0.78;
+      applyMatchingOutline(jaw, 0x78828A, 1.08, false);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.14, 0.26), chromeMat);
+      arm.position.set(1.6, 0, 0);
+      arm.castShadow = true;
+      applyMatchingOutline(arm, 0x78828A, 1.05, true);
+      wrenchGroup.add(jaw, arm);
+      stageGroup.add(wrenchGroup);
+
+      const vecR = createArrow3D(0xB5812B, 0.048);
+      const vecF = createArrow3D(0xB85233, 0.055);
+      const vecTau = createArrow3D(0x2F6B4F, 0.068);
+      const rhrArc = createRightHandArc(0x2F6B4F, 0.55);
+      stageGroup.add(vecR, vecF, vecTau, rhrArc);
+
+      const lineAction = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineDashedMaterial({ color: 0xB85233, dashSize: 0.12, gapSize: 0.08, transparent: true, opacity: 0.6 })
+      );
+      const momentArmLine = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineDashedMaterial({ color: 0x2F6B4F, dashSize: 0.1, gapSize: 0.07 })
+      );
+      stageGroup.add(lineAction, momentArmLine);
+
+      sceneRefs = { boltGroup, wrenchGroup, vecR, vecF, vecTau, rhrArc, lineAction, momentArmLine };
+      applyCameraPreset('iso');
+    }
+
+    // --- 1B: Jajargenjang Cross Product (A × B) ---
+    function build1B_Parallelogram() {
+      stageGroup.add(createFloorStage('oakTable', 6.5));
+      stageGroup.add(createCoordAxes(3.8));
+
+      const vecA = createArrow3D(0xB5812B, 0.054);
+      const vecB = createArrow3D(0xB85233, 0.054);
+      const vecAxB = createArrow3D(0x2F6B4F, 0.068);
+      const vecBxA = createArrow3D(0x7A4B7E, 0.068);
+      const rhrArc = createRightHandArc(0x2F6B4F, 0.72);
+      stageGroup.add(vecA, vecB, vecAxB, vecBxA, rhrArc);
+
+      const paraMesh = new THREE.Mesh(
+        new THREE.BufferGeometry(),
+        new THREE.MeshStandardMaterial({ color: 0x2F6B4F, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+      );
+      const paraEdge = new THREE.LineLoop(
+        new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({ color: 0x2F6B4F })
+      );
+      stageGroup.add(paraMesh, paraEdge);
+
+      sceneRefs = { vecA, vecB, vecAxB, vecBxA, rhrArc, paraMesh, paraEdge };
+      applyCameraPreset('iso');
+    }
+
+    // --- 2A: Partikel Lurus vs Melingkar (L = r × p) ---
+    function build2A_LinearVsCircular() {
+      stageGroup.add(createFloorStage('oakTable', 6.5));
+      stageGroup.add(createCoordAxes(3.6));
+
+      const pivot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.18, 0.22, 24),
+        new THREE.MeshStandardMaterial({ color: 0x5C656C, roughness: 0.35, metalness: 0.75 })
+      );
+      pivot.position.y = 0.11;
+      applyMatchingOutline(pivot, 0x3D4449, 1.07, false);
+      stageGroup.add(pivot);
+
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 28, 28),
+        new THREE.MeshStandardMaterial({ color: 0xB85233, roughness: 0.25, metalness: 0.5 })
+      );
+      sphere.castShadow = true;
+      applyMatchingOutline(sphere, 0x7A321D, 1.08, false);
+      stageGroup.add(sphere);
+
+      const pathLine = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineDashedMaterial({ color: 0x5C5346, dashSize: 0.14, gapSize: 0.09 })
+      );
+      const perpLine = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineDashedMaterial({ color: 0x2F6B4F, dashSize: 0.1, gapSize: 0.07 })
+      );
+      stageGroup.add(pathLine, perpLine);
+
+      const vecR = createArrow3D(0xB5812B, 0.048);
+      const vecP = createArrow3D(0xB85233, 0.055);
+      const vecL = createArrow3D(0x2F6B4F, 0.072);
+      stageGroup.add(vecR, vecP, vecL);
+
+      sceneRefs = { sphere, pathLine, perpLine, vecR, vecP, vecL, sParam: -4.2, ang: 0 };
+      applyCameraPreset('iso');
+    }
+
+    // --- 2B: Peseluncur Es Menggapai Tiang (Gbr. 11.3) ---
+    function build2B_SkaterPole() {
+      stageGroup.add(createFloorStage('iceRink', 6.8));
+      stageGroup.add(createCoordAxes(3.4));
+
+      const poleMat = new THREE.MeshStandardMaterial({
+        map: getProceduralTex('brushedSteel'),
+        roughness: 0.24,
+        metalness: 0.85
+      });
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.0, 24), poleMat);
+      pole.position.y = 1.5;
+      pole.castShadow = true;
+      applyMatchingOutline(pole, 0x4E575E, 1.08, false);
+      stageGroup.add(pole);
+
+      const skater = new THREE.Group();
+      const suit = new THREE.MeshStandardMaterial({ color: 0xB85233, roughness: 0.45 });
+      const skin = new THREE.MeshStandardMaterial({ color: 0xE6C4A2, roughness: 0.55 });
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.68, 18), suit);
+      torso.position.y = 0.66;
+      torso.castShadow = true;
+      applyMatchingOutline(torso, 0x7A321D, 1.07, false);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 18), skin);
+      head.position.y = 1.15;
+      applyMatchingOutline(head, 0x9E7A56, 1.07, false);
+      skater.add(torso, head);
+      stageGroup.add(skater);
+
+      const lineTrail = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineDashedMaterial({ color: 0x5C5346, dashSize: 0.14, gapSize: 0.09 })
+      );
+      const circleTrail = new THREE.LineLoop(
+        new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({ color: 0x2F6B4F, transparent: true, opacity: 0.6 })
+      );
+      const dLine = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineDashedMaterial({ color: 0x2F6B4F, dashSize: 0.1, gapSize: 0.07 })
+      );
+      stageGroup.add(lineTrail, circleTrail, dLine);
+
+      const vecR = createArrow3D(0xB5812B, 0.048);
+      const vecP = createArrow3D(0xB85233, 0.055);
+      const vecL = createArrow3D(0x2F6B4F, 0.072);
+      stageGroup.add(vecR, vecP, vecL);
+
+      sceneRefs = { skater, lineTrail, circleTrail, dLine, vecR, vecP, vecL, phase: -4.4 };
+      applyCameraPreset('iso');
+    }
+
+    // --- 3A: Geometri Momen Inersia (Lz = Iω) ---
+    function build3A_InertiaShapes() {
+      stageGroup.add(createFloorStage('oakTable', 6.5));
+      stageGroup.add(createCoordAxes(3.6));
+
+      const stand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 0.8, 0.25, 28),
+        new THREE.MeshStandardMaterial({ color: 0x5D666D, roughness: 0.38, metalness: 0.72 })
+      );
+      stand.position.y = 0.125;
+      applyMatchingOutline(stand, 0x3A4146, 1.04, false);
+      const axle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.09, 2.3, 20),
+        new THREE.MeshStandardMaterial({ color: 0xCFD5DB, roughness: 0.2, metalness: 0.9 })
+      );
+      axle.position.y = 1.15;
+      applyMatchingOutline(axle, 0x7A838A, 1.1, false);
+      stageGroup.add(stand, axle);
+
+      const bodyHolder = new THREE.Group();
+      bodyHolder.position.y = 0.95;
+
+      const shape = state.params.shape_3a;
+      if (shape === 'disk') {
+        const disk = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.3, 1.3, 0.34, 48),
+          new THREE.MeshStandardMaterial({ map: getProceduralTex('turnedBrass'), roughness: 0.28, metalness: 0.68 })
+        );
+        disk.castShadow = true;
+        applyMatchingOutline(disk, 0x8F651D, 1.03, false);
+        bodyHolder.add(disk);
+      } else if (shape === 'ring') {
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(1.3, 0.2, 20, 48),
+          new THREE.MeshStandardMaterial({ color: 0x2F6B4F, roughness: 0.3, metalness: 0.65 })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.castShadow = true;
+        applyMatchingOutline(rim, 0x1D4632, 1.06, false);
+        bodyHolder.add(rim);
+        for (let i = 0; i < 6; i++) {
+          const sp = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.045, 0.045, 1.25, 12),
+            new THREE.MeshStandardMaterial({ color: 0xC8CFD5, roughness: 0.25, metalness: 0.85 })
+          );
+          sp.rotation.z = Math.PI / 2;
+          sp.rotation.y = (i / 6) * Math.PI * 2;
+          sp.position.set(Math.cos(sp.rotation.y) * 0.62, 0, -Math.sin(sp.rotation.y) * 0.62);
+          bodyHolder.add(sp);
+        }
+      } else if (shape === 'sphere') {
+        const sph = new THREE.Mesh(
+          new THREE.SphereGeometry(1.15, 32, 32),
+          new THREE.MeshStandardMaterial({ color: 0xB85233, roughness: 0.32, metalness: 0.42 })
+        );
+        sph.castShadow = true;
+        applyMatchingOutline(sph, 0x7A311C, 1.04, false);
+        const band = new THREE.Mesh(
+          new THREE.TorusGeometry(1.16, 0.035, 12, 36),
+          new THREE.MeshStandardMaterial({ color: 0xE7C87E, roughness: 0.25, metalness: 0.75 })
+        );
+        sph.add(band);
+        bodyHolder.add(sph);
+      } else {
+        const rod = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 0.22, 0.22),
+          new THREE.MeshStandardMaterial({ map: getProceduralTex('oakTable'), roughness: 0.45 })
+        );
+        rod.castShadow = true;
+        applyMatchingOutline(rod, 0x6E5028, 1.05, true);
+        bodyHolder.add(rod);
+      }
+      stageGroup.add(bodyHolder);
+
+      const vecW = createArrow3D(0xB85233, 0.05);
+      const vecL = createArrow3D(0x2F6B4F, 0.072);
+      stageGroup.add(vecW, vecL);
+
+      sceneRefs = { bodyHolder, vecW, vecL, ang: 0 };
+      applyCameraPreset('iso');
+    }
+
+    // --- 3B: Sumbu Simetri vs Batang Miring (L vs ω, Serway Gbr. 11.6) ---
+    function build3B_SkewedRod() {
+      stageGroup.add(createFloorStage('oakTable', 6.5));
+      stageGroup.add(createCoordAxes(3.6));
+
+      const zAxle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 3.6, 20),
+        new THREE.MeshStandardMaterial({ color: 0xB9C1C7, roughness: 0.22, metalness: 0.88 })
+      );
+      zAxle.position.y = 1.8;
+      applyMatchingOutline(zAxle, 0x6D767D, 1.12, false);
+      stageGroup.add(zAxle);
+
+      const spinAssembly = new THREE.Group();
+      spinAssembly.position.y = 1.85;
+
+      const rodPivot = new THREE.Group();
+      const rodBar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 2.8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x8F651D, roughness: 0.35, metalness: 0.65 })
+      );
+      applyMatchingOutline(rodBar, 0x573B0E, 1.14, false);
+      rodPivot.add(rodBar);
+
+      const massMat = new THREE.MeshStandardMaterial({ color: 0xB85233, roughness: 0.25, metalness: 0.55 });
+      const m1 = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 24), massMat);
+      m1.position.y = 1.4;
+      m1.castShadow = true;
+      applyMatchingOutline(m1, 0x7A311C, 1.08, false);
+
+      const m2 = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 24), massMat);
+      m2.position.y = -1.4;
+      m2.castShadow = true;
+      applyMatchingOutline(m2, 0x7A311C, 1.08, false);
+
+      rodPivot.add(m1, m2);
+      spinAssembly.add(rodPivot);
+      stageGroup.add(spinAssembly);
+
+      const coneTrail = new THREE.LineLoop(
+        new THREE.BufferGeometry(),
+        new THREE.LineDashedMaterial({ color: 0x2F6B4F, dashSize: 0.12, gapSize: 0.08 })
+      );
+      stageGroup.add(coneTrail);
+
+      const vecW = createArrow3D(0xB85233, 0.052);
+      const vecL = createArrow3D(0x2F6B4F, 0.068);
+      const vecTau = createArrow3D(0xB5812B, 0.052);
+      stageGroup.add(vecW, vecL, vecTau);
+
+      sceneRefs = { spinAssembly, rodPivot, rodBar, m1, m2, coneTrail, vecW, vecL, vecTau, ang: 0 };
+      applyCameraPreset('iso');
+    }
+
+    // --- 4A: Penari Es Menarik Lengan (Iiωi = Ifωf) ---
+    function build4A_IceDancer() {
+      stageGroup.add(createFloorStage('iceRink', 6.5));
+
+      const dancer = new THREE.Group();
+      const baseDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.2, 0.15, 36),
+        new THREE.MeshStandardMaterial({ color: 0xB9C1C7, roughness: 0.25, metalness: 0.78 })
+      );
+      baseDisc.position.y = 0.075;
+      applyMatchingOutline(baseDisc, 0x6F7880, 1.03, false);
+      dancer.add(baseDisc);
+
+      const suitMat = new THREE.MeshStandardMaterial({ color: 0x2F6B4F, roughness: 0.42 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xE6C4A2, roughness: 0.55 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xC89B42, roughness: 0.25, metalness: 0.82 });
+
+      const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.15, 1.05, 20), suitMat);
+      legs.position.y = 0.66;
+      legs.castShadow = true;
+      applyMatchingOutline(legs, 0x1D4632, 1.06, false);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.19, 0.92, 20), suitMat);
+      torso.position.y = 1.62;
+      torso.castShadow = true;
+      applyMatchingOutline(torso, 0x1D4632, 1.06, false);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 22, 22), skinMat);
+      head.position.y = 2.34;
+      applyMatchingOutline(head, 0x9C7854, 1.06, false);
+
+      dancer.add(legs, torso, head);
+
+      const makeArm = (dir) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(dir * 0.28, 1.98, 0);
+        const armMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 1.0, 14), skinMat);
+        armMesh.rotation.z = dir * Math.PI / 2;
+        armMesh.position.x = dir * 0.5;
+        applyMatchingOutline(armMesh, 0x9C7854, 1.1, false);
+
+        const dumbbell = new THREE.Group();
+        dumbbell.position.set(dir * 1.0, 0, 0);
+        const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), brassMat);
+        b1.position.z = 0.13;
+        const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), brassMat);
+        b2.position.z = -0.13;
+        applyMatchingOutline(b1, 0x825C18, 1.1, false);
+        applyMatchingOutline(b2, 0x825C18, 1.1, false);
+        dumbbell.add(b1, b2);
+
+        pivot.add(armMesh, dumbbell);
+        return { pivot, armMesh, dumbbell };
+      };
+
+      const leftArm = makeArm(-1);
+      const rightArm = makeArm(1);
+      dancer.add(leftArm.pivot, rightArm.pivot);
+      stageGroup.add(dancer);
+
+      const vecL = createArrow3D(0x2F6B4F, 0.068);
+      const vecW = createArrow3D(0xB85233, 0.05);
+      stageGroup.add(vecL, vecW);
+
+      sceneRefs = { dancer, leftArm, rightArm, vecL, vecW, ang: 0 };
+      applyCameraPreset('iso');
+    }
+
+    // --- 4B: Tumbukan Inelastis Dua Cakram ---
+    function build4B_TwoDisksCollision() {
+      stageGroup.add(createFloorStage('oakTable', 6.5));
+
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.1, 3.4, 20),
+        new THREE.MeshStandardMaterial({ color: 0xCFD5DB, roughness: 0.2, metalness: 0.9 })
+      );
+      shaft.position.y = 1.7;
+      applyMatchingOutline(shaft, 0x7A838A, 1.1, false);
+      stageGroup.add(shaft);
+
+      const botDisk = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.48, 1.48, 0.28, 44),
+        new THREE.MeshStandardMaterial({ map: getProceduralTex('turnedBrass'), roughness: 0.28, metalness: 0.68 })
+      );
+      botDisk.position.y = 0.55;
+      botDisk.castShadow = true;
+      applyMatchingOutline(botDisk, 0x8F651D, 1.03, false);
+      stageGroup.add(botDisk);
+
+      const topDisk = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.15, 0.26, 44),
+        new THREE.MeshStandardMaterial({ color: 0x2F6B4F, roughness: 0.32, metalness: 0.6 })
+      );
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(2.26, 0.28, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0xFAF6EB, roughness: 0.4 })
+      );
+      topDisk.add(stripe);
+      topDisk.position.y = 2.05;
+      topDisk.castShadow = true;
+      applyMatchingOutline(topDisk, 0x1D4632, 1.04, false);
+      stageGroup.add(topDisk);
+
+      const vecL = createArrow3D(0x2F6B4F, 0.068);
+      const vecW = createArrow3D(0xB85233, 0.05);
+      stageGroup.add(vecL, vecW);
+
+      state.params.dropped_4b = false;
+      state.params.dropProg_4b = 0;
+      sceneRefs = { botDisk, topDisk, vecL, vecW, angBot: 0, angTop: 0 };
+      applyCameraPreset('iso');
+    }
+
+    // --- 4C: Pembalap Motor Miring di Tikungan (Serway Hal. 335) ---
+    function build4C_MotorcycleLean() {
+      stageGroup.add(createFloorStage('asphaltTrack', 7.2));
+
+      const trackOrbit = new THREE.Group();
+      const bikeLean = new THREE.Group();
+      bikeLean.position.set(3.45, 0, 0);
+
+      const bike = new THREE.Group();
+      const fairingMat = new THREE.MeshStandardMaterial({ color: 0xB85233, roughness: 0.25, metalness: 0.58 });
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x35312D, roughness: 0.82 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xCFD5DB, roughness: 0.25, metalness: 0.85 });
+
+      const mkWheel = (zOff) => {
+        const wg = new THREE.Group();
+        wg.position.set(0, 0.42, zOff);
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.1, 14, 28), tireMat);
+        tire.rotation.y = Math.PI / 2;
+        tire.castShadow = true;
+        applyMatchingOutline(tire, 0x1E1B18, 1.07, false);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16), rimMat);
+        rim.rotation.z = Math.PI / 2;
+        wg.add(tire, rim);
+        return wg;
+      };
+      const wFront = mkWheel(-0.78);
+      const wRear = mkWheel(0.78);
+      bike.add(wFront, wRear);
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 1.55), fairingMat);
+      chassis.position.set(0, 0.68, -0.04);
+      chassis.castShadow = true;
+      applyMatchingOutline(chassis, 0x7A311C, 1.05, true);
+
+      const rider = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.2, 0.18, 0.62, 16),
+        new THREE.MeshStandardMaterial({ color: 0x2F6B4F, roughness: 0.45 })
+      );
+      rider.position.set(0, 1.12, 0.16);
+      rider.rotation.x = -0.55;
+      applyMatchingOutline(rider, 0x1D4632, 1.07, false);
+
+      const helmet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 18, 18),
+        new THREE.MeshStandardMaterial({ color: 0xFAF6EB, roughness: 0.22 })
+      );
+      helmet.position.set(0, 1.42, -0.05);
+      applyMatchingOutline(helmet, 0x9E937E, 1.07, false);
+
+      bike.add(chassis, rider, helmet);
+      bikeLean.add(bike);
+      trackOrbit.add(bikeLean);
+      stageGroup.add(trackOrbit);
+
+      const vecL = createArrow3D(0x2F6B4F, 0.056);
+      const vecTau = createArrow3D(0xB5812B, 0.052);
+      const vecMg = createArrow3D(0xB85233, 0.048);
+      stageGroup.add(vecL, vecTau, vecMg);
+
+      sceneRefs = { trackOrbit, bikeLean, wFront, wRear, vecL, vecTau, vecMg, angle: 0 };
+      camera.position.set(5.8, 5.2, 6.8);
+      controls.target.set(0, 0.6, 0);
+      controls.update();
+    }
+
+    // --- 5A: Presesi Giroskop Berporos (ωp = Mgr / Iω) ---
+    function build5A_GyroscopePrecession() {
+      stageGroup.add(createFloorStage('oakTable', 6.5));
+      stageGroup.add(createCoordAxes(3.4));
+
+      const standMat = new THREE.MeshStandardMaterial({
+        map: getProceduralTex('brushedSteel'),
+        roughness: 0.3,
+        metalness: 0.8
+      });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 0.2, 28), standMat);
+      base.position.y = 0.1;
+      applyMatchingOutline(base, 0x454D54, 1.04, false);
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, 1.85, 20), standMat);
+      pillar.position.y = 1.05;
+      pillar.castShadow = true;
+      applyMatchingOutline(pillar, 0x454D54, 1.06, false);
+      stageGroup.add(base, pillar);
+
+      const precGroup = new THREE.Group();
+      precGroup.position.y = 2.0;
+
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 2.35, 18),
+        new THREE.MeshStandardMaterial({ color: 0xCFD5DB, roughness: 0.22, metalness: 0.88 })
+      );
+      shaft.rotation.z = -Math.PI / 2;
+      shaft.position.x = 1.18;
+      applyMatchingOutline(shaft, 0x7A838A, 1.14, false);
+      precGroup.add(shaft);
+
+      const rotor = new THREE.Group();
+      rotor.position.x = 1.8;
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.92, 0.15, 20, 44),
+        new THREE.MeshStandardMaterial({ color: 0xC89B42, roughness: 0.25, metalness: 0.78 })
+      );
+      rim.rotation.y = Math.PI / 2;
+      rim.castShadow = true;
+      applyMatchingOutline(rim, 0x7A591B, 1.06, false);
+      rotor.add(rim);
+
+      const hub = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 0.24, 20),
+        new THREE.MeshStandardMaterial({ color: 0xB85233, roughness: 0.35, metalness: 0.5 })
+      );
+      hub.rotation.z = Math.PI / 2;
+      applyMatchingOutline(hub, 0x7A311C, 1.08, false);
+      rotor.add(hub);
+
+      for (let i = 0; i < 6; i++) {
+        const sp = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, 0.88, 10),
+          new THREE.MeshStandardMaterial({ color: 0xCFD5DB, roughness: 0.25, metalness: 0.85 })
+        );
+        const a = (i / 6) * Math.PI * 2;
+        sp.rotation.x = a;
+        sp.position.set(0, Math.cos(a) * 0.44, Math.sin(a) * 0.44);
+        rotor.add(sp);
+      }
+      precGroup.add(rotor);
+      stageGroup.add(precGroup);
+
+      const pts = [];
+      for (let i = 0; i <= 64; i++) {
+        const a = (i / 64) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * 1.8, 2.0, Math.sin(a) * 1.8));
+      }
+      const precRing = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineDashedMaterial({ color: 0x2F6B4F, dashSize: 0.14, gapSize: 0.08 })
+      );
+      precRing.computeLineDistances();
+      stageGroup.add(precRing);
+
+      const vecL = createArrow3D(0x2F6B4F, 0.064);
+      const vecMg = createArrow3D(0xB85233, 0.052);
+      const vecTau = createArrow3D(0xB5812B, 0.056);
+      const vecWp = createArrow3D(0x2F6B4F, 0.056);
+      stageGroup.add(vecL, vecMg, vecTau, vecWp);
+
+      sceneRefs = { precGroup, rotor, precRing, vecL, vecMg, vecTau, vecWp, precAng: 0, spinAng: 0 };
+      applyCameraPreset('iso');
+      camera.position.set(4.8, 4.4, 5.2);
+      controls.target.set(0, 1.6, 0);
+      controls.update();
+    }
+
+    // --- 5B: Gasing Tradisional & Stabilitas Spin (Serway Hal. 293) ---
+    function build5B_SpinningTop() {
+      stageGroup.add(createFloorStage('oakTable', 6.5));
+      stageGroup.add(createCoordAxes(3.4));
+
+      const precPivot = new THREE.Group();
+      const tiltGrp = new THREE.Group();
+      const spinGrp = new THREE.Group();
+
+      const tip = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 0.45, 24),
+        new THREE.MeshStandardMaterial({ color: 0xCFD5DB, roughness: 0.2, metalness: 0.9 })
+      );
+      tip.rotation.x = Math.PI;
+      tip.position.y = 0.225;
+      applyMatchingOutline(tip, 0x6E777E, 1.07, false);
+
+      const woodBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 0.14, 0.95, 36),
+        new THREE.MeshStandardMaterial({ map: getProceduralTex('oakTable'), roughness: 0.42 })
+      );
+      woodBody.position.y = 0.92;
+      woodBody.castShadow = true;
+      applyMatchingOutline(woodBody, 0x6E5028, 1.04, false);
+
+      const brassRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.98, 0.98, 0.18, 36),
+        new THREE.MeshStandardMaterial({ map: getProceduralTex('turnedBrass'), roughness: 0.28, metalness: 0.7 })
+      );
+      brassRing.position.y = 1.48;
+      applyMatchingOutline(brassRing, 0x8A621C, 1.04, false);
+
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.95, 0.45, 36),
+        new THREE.MeshStandardMaterial({ color: 0xB85233, roughness: 0.36 })
+      );
+      cap.position.y = 1.79;
+      applyMatchingOutline(cap, 0x7A311C, 1.04, false);
+
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.11, 0.68, 20),
+        new THREE.MeshStandardMaterial({ color: 0xC89B42, roughness: 0.32, metalness: 0.55 })
+      );
+      stem.position.y = 2.34;
+      applyMatchingOutline(stem, 0x7A591B, 1.08, false);
+
+      spinGrp.add(tip, woodBody, brassRing, cap, stem);
+      tiltGrp.add(spinGrp);
+      precPivot.add(tiltGrp);
+      stageGroup.add(precPivot);
+
+      const trailPts = [];
+      const nutLine = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({ color: 0xB85233, transparent: true, opacity: 0.85 })
+      );
+      stageGroup.add(nutLine);
+
+      const vecL = createArrow3D(0x2F6B4F, 0.06);
+      const vecMg = createArrow3D(0xB85233, 0.05);
+      const vecWp = createArrow3D(0x2F6B4F, 0.052);
+      stageGroup.add(vecL, vecMg, vecWp);
+
+      sceneRefs = { precPivot, tiltGrp, spinGrp, nutLine, trailPts, vecL, vecMg, vecWp, precAng: 0, spinAng: 0 };
+      camera.position.set(4.6, 4.2, 5.0);
+      controls.target.set(0, 1.4, 0);
+      controls.update();
+    }
+
+    // ============================================================================
+    // 7. UPDATE SIMULASI FISIKA REAL-TIME & TELEMETRI
+    // ============================================================================
+    function stepPhysics(dt) {
+      const p = state.params;
+      const s = state.subId;
+      const o = sceneRefs;
+      let pills = [];
+      labelAnchors = [];
+
+      if (s === '1A') {
+        const rVis = p.r_1a * 5.2;
+        const phiRad = (p.phi_1a * Math.PI) / 180;
+        const tauVal = p.r_1a * p.F_1a * Math.sin(phiRad);
+        const dArm = p.r_1a * Math.sin(phiRad);
+
+        const animAng = Math.sin(state.time * 2.2) * (tauVal / 40) * 0.14;
+        o.wrenchGroup.rotation.y = animAng;
+        o.boltGroup.rotation.y = animAng;
+
+        const rOrig = p2t(0, 0, 0.28);
+        const rTip = p2t(rVis * Math.cos(animAng), rVis * Math.sin(animAng), 0.28);
+        const fMag = (p.F_1a / 30) * 1.45;
+        const fAng = animAng + phiRad;
+        const fVec = p2t(fMag * Math.cos(fAng), fMag * Math.sin(fAng), 0);
+        const tauVec = p2t(0, 0, Math.max(-3.0, Math.min(3.0, tauVal * 0.085)));
+
+        updateArrow3D(o.vecR, rOrig, rTip.clone().sub(rOrig), state.showVecR);
+        updateArrow3D(o.vecF, rTip, fVec, state.showVecFP);
+        updateArrow3D(o.vecTau, rOrig, tauVec, state.showVecTauW);
+
+        o.rhrArc.visible = state.showHelpers && Math.abs(tauVal) > 0.2;
+        o.rhrArc.position.copy(rOrig).add(new THREE.Vector3(0, 0.35, 0));
+        o.rhrArc.rotation.y = state.time * 1.8;
+
+        const fUnit = fVec.clone().normalize();
+        const proj = rTip.clone().sub(rOrig).dot(fUnit);
+        const foot = rTip.clone().sub(fUnit.clone().multiplyScalar(proj));
+
+        o.lineAction.visible = state.showHelpers;
+        o.lineAction.geometry.setFromPoints([
+          rTip.clone().sub(fUnit.clone().multiplyScalar(3.0)),
+          rTip.clone().add(fUnit.clone().multiplyScalar(2.4))
+        ]);
+        o.lineAction.computeLineDistances();
+
+        o.momentArmLine.visible = state.showHelpers && Math.abs(Math.sin(phiRad)) > 0.05;
+        o.momentArmLine.geometry.setFromPoints([rOrig, foot]);
+        o.momentArmLine.computeLineDistances();
+
+        labelAnchors = [
+          { text: 'Poros Baut O', color: '#5C5346', pos: rOrig },
+          { text: `r = ${p.r_1a.toFixed(2)} m`, color: '#B5812B', pos: rOrig.clone().lerp(rTip, 0.55) },
+          { text: `F = ${p.F_1a} N (φ=${p.phi_1a}°)`, color: '#B85233', pos: rTip.clone().add(fVec) },
+          { text: `τ = ${tauVal.toFixed(2)} N·m`, color: '#2F6B4F', pos: rOrig.clone().add(tauVec) }
+        ];
+        if (o.momentArmLine.visible) {
+          labelAnchors.push({ text: `d = r sin φ = ${dArm.toFixed(2)} m`, color: '#2F6B4F', pos: rOrig.clone().lerp(foot, 0.5) });
+        }
+
+        pills = [
+          { k: 'r', v: `${p.r_1a.toFixed(2)} m` },
+          { k: 'F', v: `${p.F_1a} N` },
+          { k: 'φ', v: `${p.phi_1a}°` },
+          { k: 'd', v: `${dArm.toFixed(2)} m` },
+          { k: '|τ|', v: `${tauVal.toFixed(2)} N·m`, hi: true }
+        ];
+      }
+
+      else if (s === '1B') {
+        const thRad = (p.theta_1b * Math.PI) / 180;
+        const orig = p2t(0, 0, 0.05);
+        const vA = p2t(p.A_1b, 0, 0);
+        const vB = p2t(p.B_1b * Math.cos(thRad), p.B_1b * Math.sin(thRad), 0);
+        const mag = p.A_1b * p.B_1b * Math.sin(thRad);
+        const visH = Math.min(3.4, mag * 0.42);
+
+        updateArrow3D(o.vecA, orig, vA, state.showVecR);
+        updateArrow3D(o.vecB, orig, vB, state.showVecFP);
+        updateArrow3D(o.vecAxB, orig, p2t(0, 0, visH), state.showVecL && (p.mode_1b === 'AxB' || p.mode_1b === 'both'));
+        updateArrow3D(o.vecBxA, orig, p2t(0, 0, -visH), state.showVecL && (p.mode_1b === 'BxA' || p.mode_1b === 'both'));
+
+        o.rhrArc.visible = state.showHelpers && mag > 0.1;
+        o.rhrArc.position.copy(orig).add(new THREE.Vector3(0, 0.15, 0));
+
+        const p0 = orig, p1 = orig.clone().add(vA), p2 = orig.clone().add(vA).add(vB), p3 = orig.clone().add(vB);
+        o.paraMesh.visible = state.showHelpers;
+        o.paraEdge.visible = state.showHelpers;
+        o.paraMesh.geometry.setFromPoints([p0, p1, p2, p0, p2, p3]);
+        o.paraMesh.geometry.computeVertexNormals();
+        o.paraEdge.geometry.setFromPoints([p0, p1, p2, p3]);
+
+        labelAnchors = [
+          { text: `Vektor A (${p.A_1b.toFixed(1)})`, color: '#B5812B', pos: p1 },
+          { text: `Vektor B (${p.B_1b.toFixed(1)})`, color: '#B85233', pos: p3 }
+        ];
+        if (p.mode_1b !== 'BxA' && mag > 0.05) {
+          labelAnchors.push({ text: `A × B = +${mag.toFixed(2)} k̂`, color: '#2F6B4F', pos: orig.clone().add(p2t(0, 0, visH)) });
+        }
+        if (p.mode_1b !== 'AxB' && mag > 0.05) {
+          labelAnchors.push({ text: `B × A = −${mag.toFixed(2)} k̂`, color: '#7A4B7E', pos: orig.clone().add(p2t(0, 0, -visH)) });
+        }
+
+        pills = [
+          { k: '|A|', v: p.A_1b.toFixed(1) },
+          { k: '|B|', v: p.B_1b.toFixed(1) },
+          { k: 'θ', v: `${p.theta_1b}°` },
+          { k: 'Luas AB sin θ', v: `${mag.toFixed(2)}`, hi: true }
+        ];
+      }
+
+      else if (s === '2A') {
+        const { m_2a: m, v_2a: v, d_2a: d, path_2a: mode } = p;
+        const Lval = m * v * d;
+        const orig = p2t(0, 0, 0.24);
+        let pos3, pVec3, trailPts = [];
+
+        if (mode === 'straight') {
+          o.sParam += v * dt * 0.6;
+          if (o.sParam > 4.4) o.sParam = -4.4;
+          pos3 = p2t(o.sParam, -d, 0.24);
+          pVec3 = p2t(v * 0.42, 0, 0);
+          trailPts = [p2t(-4.5, -d, 0.04), p2t(4.5, -d, 0.04)];
+          o.perpLine.visible = state.showHelpers;
+          o.perpLine.geometry.setFromPoints([p2t(0, 0, 0.04), p2t(0, -d, 0.04)]);
+          o.perpLine.computeLineDistances();
+        } else {
+          o.ang += (v / d) * dt * 0.85;
+          const px = d * Math.cos(o.ang);
+          const py = d * Math.sin(o.ang);
+          pos3 = p2t(px, py, 0.24);
+          pVec3 = p2t(-v * Math.sin(o.ang) * 0.42, v * Math.cos(o.ang) * 0.42, 0);
+          for (let i = 0; i <= 56; i++) {
+            const a = (i / 56) * Math.PI * 2;
+            trailPts.push(p2t(d * Math.cos(a), d * Math.sin(a), 0.24));
+          }
+          o.perpLine.visible = false;
+        }
+
+        o.sphere.position.copy(pos3);
+        o.pathLine.visible = state.showHelpers;
+        o.pathLine.geometry.setFromPoints(trailPts);
+        o.pathLine.computeLineDistances();
+
+        const Lvis = Math.min(3.3, Lval * 0.14);
+        updateArrow3D(o.vecR, orig, pos3.clone().sub(orig), state.showVecR);
+        updateArrow3D(o.vecP, pos3, pVec3, state.showVecFP);
+        updateArrow3D(o.vecL, orig, p2t(0, 0, Lvis), state.showVecL);
+
+        labelAnchors = [
+          { text: 'Poros O', color: '#5C5346', pos: orig },
+          { text: 'Vektor r', color: '#B5812B', pos: orig.clone().lerp(pos3, 0.5) },
+          { text: `p = mv = ${(m * v).toFixed(1)} kg·m/s`, color: '#B85233', pos: pos3.clone().add(pVec3) },
+          { text: `L = ${Lval.toFixed(1)} k̂ kg·m²/s`, color: '#2F6B4F', pos: orig.clone().add(p2t(0, 0, Lvis)) }
+        ];
+
+        pills = [
+          { k: 'Lintasan', v: mode === 'straight' ? 'Lurus' : 'Melingkar' },
+          { k: 'm', v: `${m.toFixed(1)} kg` },
+          { k: 'v', v: `${v.toFixed(1)} m/s` },
+          { k: mode === 'straight' ? 'd' : 'r', v: `${d.toFixed(1)} m` },
+          { k: '|L|', v: `${Lval.toFixed(2)} kg·m²/s`, hi: true }
+        ];
+      }
+
+      else if (s === '2B') {
+        const { m_2b: m, v_2b: v, d_2b: d, grab_2b: grab } = p;
+        const Lval = m * v * d;
+        o.phase += v * dt * 0.52;
+        if (grab) {
+          if (o.phase > 4.2 + Math.PI * 2 * d) o.phase = -4.4;
+        } else if (o.phase > 4.6) {
+          o.phase = -4.6;
+        }
+
+        let px, py, vx, vy, phaseTxt = 'Meluncur Lurus';
+        if (!grab || o.phase <= 0) {
+          px = o.phase; py = -d; vx = v; vy = 0;
+        } else {
+          const arcA = -Math.PI / 2 + o.phase / d;
+          px = d * Math.cos(arcA);
+          py = d * Math.sin(arcA);
+          vx = -v * Math.sin(arcA);
+          vy = v * Math.cos(arcA);
+          phaseTxt = 'Berayun Mengelilingi Tiang';
+        }
+
+        const pos3 = p2t(px, py, 0);
+        o.skater.position.copy(pos3);
+        o.skater.rotation.y = Math.atan2(vy, vx);
+
+        const orig = p2t(0, 0, 0.25);
+        const skMid = p2t(px, py, 0.25);
+        const pVec = p2t(vx * 0.35, vy * 0.35, 0);
+        const Lvis = Math.min(3.3, Lval * 0.0055);
+
+        updateArrow3D(o.vecR, orig, skMid.clone().sub(orig), state.showVecR);
+        updateArrow3D(o.vecP, skMid, pVec, state.showVecFP);
+        updateArrow3D(o.vecL, orig, p2t(0, 0, Lvis), state.showVecL);
+
+        o.lineTrail.visible = state.showHelpers;
+        o.lineTrail.geometry.setFromPoints([p2t(-4.6, -d, 0.04), p2t(4.6, -d, 0.04)]);
+        o.lineTrail.computeLineDistances();
+
+        o.circleTrail.visible = state.showHelpers && grab;
+        const cPts = [];
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          cPts.push(p2t(d * Math.cos(a), d * Math.sin(a), 0.04));
+        }
+        o.circleTrail.geometry.setFromPoints(cPts);
+
+        o.dLine.visible = state.showHelpers;
+        o.dLine.geometry.setFromPoints([p2t(0, 0, 0.05), p2t(0, -d, 0.05)]);
+        o.dLine.computeLineDistances();
+
+        labelAnchors = [
+          { text: 'Tiang Es O', color: '#4E575E', pos: p2t(0, 0, 2.8) },
+          { text: `d = ${d.toFixed(1)} m`, color: '#2F6B4F', pos: p2t(0, -d * 0.5, 0.05) },
+          { text: `p = ${(m * v).toFixed(0)} kg·m/s`, color: '#B85233', pos: skMid.clone().add(pVec) },
+          { text: `L = mvd = ${Lval.toFixed(0)}`, color: '#2F6B4F', pos: orig.clone().add(p2t(0, 0, Lvis)) }
+        ];
+
+        pills = [
+          { k: 'Fase', v: phaseTxt },
+          { k: 'm', v: `${m} kg` },
+          { k: 'v', v: `${v.toFixed(1)} m/s` },
+          { k: 'd', v: `${d.toFixed(1)} m` },
+          { k: 'L = mvd', v: `${Lval.toFixed(0)} kg·m²/s`, hi: true }
+        ];
+      }
+
+      else if (s === '3A') {
+        const { shape_3a: sh, M_3a: M, R_3a: R, w_3a: w } = p;
+        const factor = sh === 'disk' ? 0.5 : (sh === 'ring' ? 1.0 : (sh === 'sphere' ? 0.4 : 1 / 3));
+        const I = factor * M * R * R;
+        const L = I * w;
+        const K = 0.5 * I * w * w;
+
+        o.ang += w * dt;
+        o.bodyHolder.rotation.y = o.ang;
+        o.bodyHolder.scale.setScalar(R / 1.3);
+
+        const orig = p2t(0, 0, 1.15);
+        updateArrow3D(o.vecW, orig.clone().add(new THREE.Vector3(0.24, 0, 0)), p2t(0, 0, w * 0.35), state.showVecTauW);
+        updateArrow3D(o.vecL, orig, p2t(0, 0, Math.min(3.3, L * 0.11)), state.showVecL);
+
+        labelAnchors = [
+          { text: `ω = ${w.toFixed(1)} rad/s`, color: '#B85233', pos: orig.clone().add(new THREE.Vector3(0.24, w * 0.35, 0)) },
+          { text: `Lz = Iω = ${L.toFixed(2)}`, color: '#2F6B4F', pos: orig.clone().add(p2t(0, 0, Math.min(3.3, L * 0.11))) }
+        ];
+
+        pills = [
+          { k: 'I', v: `${I.toFixed(2)} kg·m²` },
+          { k: 'ω', v: `${w.toFixed(1)} rad/s` },
+          { k: 'Lz = Iω', v: `${L.toFixed(2)} kg·m²/s`, hi: true },
+          { k: 'KR = ½Iω²', v: `${K.toFixed(1)} J` }
+        ];
+      }
+
+      else if (s === '3B') {
+        const { tilt_3b: tiltDeg, m_3b: m, r_3b: r, w_3b: w } = p;
+        const alpha = (tiltDeg * Math.PI) / 180;
+        o.ang += w * dt;
+        o.spinAssembly.rotation.y = o.ang;
+        o.rodPivot.rotation.z = -alpha;
+
+        const rScale = r / 1.4;
+        o.rodBar.scale.set(1, rScale, 1);
+        o.m1.position.y = 1.4 * rScale;
+        o.m2.position.y = -1.4 * rScale;
+
+        const Lmag = 2 * m * r * r * w * Math.sin(alpha);
+        const Lperp = Lmag * Math.cos(alpha);
+        const tauMag = w * Lperp;
+
+        const center = new THREE.Vector3(0, 1.85, 0);
+        const perpLocal = new THREE.Vector3(Math.cos(alpha), Math.sin(alpha), 0);
+        perpLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), o.ang);
+        const Lvec = perpLocal.multiplyScalar(Math.min(2.6, Lmag * 0.18));
+
+        const tauDir = new THREE.Vector3(-Math.sin(o.ang), 0, -Math.cos(o.ang)).multiplyScalar(Math.min(2.0, tauMag * 0.08));
+
+        updateArrow3D(o.vecW, center, p2t(0, 0, w * 0.55), state.showVecTauW);
+        updateArrow3D(o.vecL, center, Lvec, state.showVecL);
+        updateArrow3D(o.vecTau, center.clone().add(Lvec), tauDir, state.showVecR && tauMag > 0.1);
+
+        o.coneTrail.visible = state.showHelpers && Lperp > 0.08;
+        if (o.coneTrail.visible) {
+          const radH = Math.hypot(Lvec.x, Lvec.z);
+          const yTip = center.y + Lvec.y;
+          const cPts = [];
+          for (let i = 0; i < 48; i++) {
+            const a = (i / 48) * Math.PI * 2;
+            cPts.push(new THREE.Vector3(Math.cos(a) * radH, yTip, Math.sin(a) * radH));
+          }
+          o.coneTrail.geometry.setFromPoints(cPts);
+        }
+
+        labelAnchors = [
+          { text: `ω (Sumbu Vertikal)`, color: '#B85233', pos: center.clone().add(p2t(0, 0, w * 0.55)) },
+          { text: tiltDeg === 0 || tiltDeg === 90 ? 'L sejajar ω (Seimbang)' : `L (Tegak Lurus Batang)`, color: '#2F6B4F', pos: center.clone().add(Lvec) }
+        ];
+        if (o.coneTrail.visible) {
+          labelAnchors.push({ text: `τ = dL/dt = ${tauMag.toFixed(1)} N·m`, color: '#B5812B', pos: center.clone().add(Lvec).add(tauDir) });
+        }
+
+        pills = [
+          { k: 'Sudut α', v: `${tiltDeg}°` },
+          { k: '|L|', v: `${Lmag.toFixed(2)} kg·m²/s` },
+          { k: 'Torsi Poros |τ|', v: `${tauMag.toFixed(2)} N·m`, hi: true }
+        ];
+      }
+
+      else if (s === '4A') {
+        const I_body = 1.4;
+        const r = p.rArm_4a;
+        const I = I_body + 2 * p.mDumb_4a * r * r;
+        const w = p.L0_4a / I;
+        const K = 0.5 * I * w * w;
+
+        o.ang += w * dt * 0.72;
+        o.dancer.rotation.y = o.ang;
+
+        const norm = (r - 0.22) / (0.90 - 0.22);
+        const fold = (1 - norm) * 1.15;
+        o.leftArm.pivot.rotation.z = fold;
+        o.rightArm.pivot.rotation.z = -fold;
+        const sc = 0.48 + norm * 0.65;
+        o.leftArm.armMesh.scale.set(1, sc, 1);
+        o.leftArm.armMesh.position.x = -0.5 * sc;
+        o.leftArm.dumbbell.position.x = -1.0 * sc;
+        o.rightArm.armMesh.scale.set(1, sc, 1);
+        o.rightArm.armMesh.position.x = 0.5 * sc;
+        o.rightArm.dumbbell.position.x = 1.0 * sc;
+
+        const top = new THREE.Vector3(0, 2.65, 0);
+        updateArrow3D(o.vecL, top, p2t(0, 0, 1.85), state.showVecL);
+        updateArrow3D(o.vecW, top.clone().add(new THREE.Vector3(0.28, 0, 0)), p2t(0, 0, Math.min(2.8, w * 0.34)), state.showVecTauW);
+
+        labelAnchors = [
+          { text: `L Kekal = ${p.L0_4a.toFixed(1)}`, color: '#2F6B4F', pos: top.clone().add(new THREE.Vector3(0, 1.85, 0)) },
+          { text: `ω = ${w.toFixed(2)} rad/s`, color: '#B85233', pos: top.clone().add(new THREE.Vector3(0.28, Math.min(2.8, w * 0.34), 0)) }
+        ];
+
+        pills = [
+          { k: 'I', v: `${I.toFixed(2)} kg·m²` },
+          { k: 'ω', v: `${w.toFixed(2)} rad/s`, hi: true },
+          { k: 'L (Konstan)', v: `${p.L0_4a.toFixed(1)} kg·m²/s` },
+          { k: 'KR', v: `${K.toFixed(1)} J` }
+        ];
+      }
+
+      else if (s === '4B') {
+        const L0 = p.I1_4b * p.w1_4b;
+        const wf = L0 / (p.I1_4b + p.I2_4b);
+        const Ki = 0.5 * p.I1_4b * p.w1_4b * p.w1_4b;
+        const Kf = 0.5 * (p.I1_4b + p.I2_4b) * wf * wf;
+
+        if (p.dropped_4b && p.dropProg_4b < 1) {
+          p.dropProg_4b = Math.min(1, p.dropProg_4b + dt * 2.5);
+        }
+        const coupled = p.dropProg_4b >= 1;
+        o.topDisk.position.y = 2.05 - p.dropProg_4b * (2.05 - 0.82);
+
+        const curW = coupled ? wf : p.w1_4b;
+        o.angBot += curW * dt;
+        if (coupled) o.angTop += wf * dt;
+        o.botDisk.rotation.y = o.angBot;
+        o.topDisk.rotation.y = o.angTop;
+
+        const baseV = new THREE.Vector3(0, 2.35, 0);
+        updateArrow3D(o.vecL, baseV, p2t(0, 0, Math.min(2.6, L0 * 0.11)), state.showVecL);
+        updateArrow3D(o.vecW, baseV.clone().add(new THREE.Vector3(0.28, 0, 0)), p2t(0, 0, curW * 0.4), state.showVecTauW);
+
+        labelAnchors = [
+          { text: coupled ? `Menyatu: ωf = ${wf.toFixed(2)} rad/s` : `Cakram Atas (I₂=${p.I2_4b})`, color: '#2F6B4F', pos: new THREE.Vector3(1.15, o.topDisk.position.y, 0) },
+          { text: `Cakram Bawah (I₁=${p.I1_4b})`, color: '#B5812B', pos: new THREE.Vector3(1.45, 0.55, 0) }
+        ];
+
+        pills = [
+          { k: 'Status', v: coupled ? 'Menyatu' : 'Terpisah' },
+          { k: 'ω', v: `${curW.toFixed(2)} rad/s`, hi: true },
+          { k: 'L', v: `${L0.toFixed(1)} kg·m²/s` },
+          { k: 'KR', v: `${(coupled ? Kf : Ki).toFixed(1)} J` }
+        ];
+      }
+
+      else if (s === '4C') {
+        const leanRad = (p.lean_4c * Math.PI) / 180;
+        const turnW = (p.v_4c / 26) * Math.tan(leanRad) * 1.15;
+        o.angle += turnW * dt;
+        o.wFront.rotation.x -= p.v_4c * dt * 0.35;
+        o.wRear.rotation.x -= p.v_4c * dt * 0.35;
+        o.trackOrbit.rotation.y = o.angle;
+        o.bikeLean.rotation.z = leanRad;
+
+        const bPos = new THREE.Vector3();
+        o.bikeLean.getWorldPosition(bPos);
+        const top = bPos.clone().add(new THREE.Vector3(0, 0.55, 0));
+        const radIn = new THREE.Vector3(-Math.cos(o.angle), 0, Math.sin(o.angle)).normalize();
+        const tanFwd = new THREE.Vector3(-Math.sin(o.angle), 0, -Math.cos(o.angle)).normalize();
+
+        updateArrow3D(o.vecL, top, radIn.clone().multiplyScalar(1.9), state.showVecL);
+        updateArrow3D(o.vecTau, top, tanFwd.clone().multiplyScalar(1.5 * Math.sin(leanRad) * 1.7), state.showVecTauW);
+        updateArrow3D(o.vecMg, top.clone().add(new THREE.Vector3(0, 0.4, 0)), new THREE.Vector3(0, -1.35, 0), state.showVecFP);
+
+        labelAnchors = [
+          { text: `L Roda`, color: '#2F6B4F', pos: top.clone().add(radIn.clone().multiplyScalar(1.9)) },
+          { text: `Torsi τ (Membelokkan L)`, color: '#B5812B', pos: top.clone().add(tanFwd.clone().multiplyScalar(1.5 * Math.sin(leanRad) * 1.7)) }
+        ];
+
+        pills = [
+          { k: 'Kelajuan v', v: `${p.v_4c} m/s` },
+          { k: 'Miring θ', v: `${p.lean_4c}°` },
+          { k: 'Laju Belok', v: `${turnW.toFixed(2)} rad/s`, hi: true }
+        ];
+      }
+
+      else if (s === '5A') {
+        const g = 9.8;
+        const Lspin = p.I_5a * p.wSpin_5a;
+        const tauG = p.M_5a * g * p.r_5a;
+        const wp = tauG / Lspin;
+
+        o.precAng += wp * dt * 0.25;
+        o.spinAng += p.wSpin_5a * dt * 0.45;
+        o.precGroup.rotation.y = o.precAng;
+        o.rotor.rotation.x = o.spinAng;
+
+        const rVis = 1.0 + (p.r_5a / 0.30) * 1.25;
+        o.rotor.position.x = rVis;
+        o.precRing.visible = state.showHelpers;
+        o.precRing.scale.set(rVis / 1.8, 1, rVis / 1.8);
+
+        const piv = new THREE.Vector3(0, 2.0, 0);
+        const cm = new THREE.Vector3(Math.cos(o.precAng) * rVis, 2.0, -Math.sin(o.precAng) * rVis);
+        const dL = cm.clone().sub(piv).normalize();
+        const dTau = new THREE.Vector3(-Math.sin(o.precAng), 0, -Math.cos(o.precAng)).normalize();
+
+        updateArrow3D(o.vecL, piv, dL.clone().multiplyScalar(Math.min(3.0, 1.2 + Lspin * 1.6)), state.showVecL);
+        updateArrow3D(o.vecMg, cm, new THREE.Vector3(0, -1.25, 0), state.showVecFP);
+        updateArrow3D(o.vecTau, piv, dTau.clone().multiplyScalar(Math.min(2.2, tauG * 0.5)), state.showVecR);
+        updateArrow3D(o.vecWp, piv, new THREE.Vector3(0, Math.min(2.2, 0.7 + wp * 0.14), 0), state.showVecTauW);
+
+        labelAnchors = [
+          { text: `L = Iω = ${Lspin.toFixed(2)}`, color: '#2F6B4F', pos: piv.clone().add(dL.clone().multiplyScalar(Math.min(3.0, 1.2 + Lspin * 1.6))) },
+          { text: `Mg = ${(p.M_5a * g).toFixed(1)} N`, color: '#B85233', pos: cm.clone().add(new THREE.Vector3(0, -1.25, 0)) },
+          { text: `τ & dL`, color: '#B5812B', pos: piv.clone().add(dTau.clone().multiplyScalar(Math.min(2.2, tauG * 0.5))) },
+          { text: `ωp = ${wp.toFixed(2)} rad/s`, color: '#2F6B4F', pos: piv.clone().add(new THREE.Vector3(0, Math.min(2.2, 0.7 + wp * 0.14), 0)) }
+        ];
+
+        pills = [
+          { k: 'τ = Mgr', v: `${tauG.toFixed(2)} N·m` },
+          { k: 'L = Iω', v: `${Lspin.toFixed(3)} kg·m²/s` },
+          { k: 'ωp = Mgr/Iω', v: `${wp.toFixed(2)} rad/s`, hi: true }
+        ];
+      }
+
+      else if (s === '5B') {
+        const wp = 28 / Math.max(12, p.wSpin_5b);
+        o.precAng += wp * dt;
+        o.spinAng += p.wSpin_5b * dt * 0.45;
+        const curTilt = p.tilt_5b + p.nut_5b * Math.sin(state.time * 5.5);
+
+        o.precPivot.rotation.y = o.precAng;
+        o.tiltGrp.rotation.z = -(curTilt * Math.PI) / 180;
+        o.spinGrp.rotation.y = o.spinAng;
+
+        const tipW = new THREE.Vector3(0, 2.68, 0);
+        o.spinGrp.localToWorld(tipW);
+        if (dt > 0) {
+          o.trailPts.push(tipW.clone());
+          if (o.trailPts.length > 150) o.trailPts.shift();
+          o.nutLine.geometry.setFromPoints(o.trailPts);
+        }
+        o.nutLine.visible = state.showHelpers;
+
+        const cmW = new THREE.Vector3(0, 1.35, 0);
+        o.spinGrp.localToWorld(cmW);
+        const orig = new THREE.Vector3(0, 0, 0);
+        const dL = tipW.clone().normalize();
+
+        updateArrow3D(o.vecL, orig, dL.clone().multiplyScalar(3.35), state.showVecL);
+        updateArrow3D(o.vecMg, cmW, new THREE.Vector3(0, -1.15, 0), state.showVecFP);
+        updateArrow3D(o.vecWp, orig, new THREE.Vector3(0, 2.2, 0), state.showVecTauW);
+
+        labelAnchors = [
+          { text: `Sumbu L (θ = ${curTilt.toFixed(1)}°)`, color: '#2F6B4F', pos: dL.clone().multiplyScalar(3.35) },
+          { text: `Berat Mg`, color: '#B85233', pos: cmW.clone().add(new THREE.Vector3(0, -1.15, 0)) },
+          { text: `Presesi ωp`, color: '#2F6B4F', pos: new THREE.Vector3(0, 2.2, 0) }
+        ];
+
+        pills = [
+          { k: 'ω_spin', v: `${p.wSpin_5b} rad/s` },
+          { k: 'Kemiringan θ', v: `${curTilt.toFixed(1)}°` },
+          { k: 'ωp', v: `${wp.toFixed(2)} rad/s`, hi: true }
+        ];
+      }
+
+      renderTelemetryPills(pills);
+    }
+
+    // ============================================================================
+    // 8. LABEL PRESISI 3D -> 2D (LEADER LINES + ANTI-TUMPANG-TINDIH)
+    // ============================================================================
+    function renderLeaderLabels() {
+      const svg = document.getElementById('leader-svg');
+      const badges = document.getElementById('leader-badges');
+      if (!state.showLabels || labelAnchors.length === 0) {
+        svg.innerHTML = '';
+        badges.innerHTML = '';
+        return;
+      }
+
+      const w = renderer.domElement.clientWidth;
+      const h = renderer.domElement.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      const items = [];
+      labelAnchors.forEach((lbl) => {
+        const p = lbl.pos.clone().project(camera);
+        if (p.z > 1) return;
+        const ax = (p.x * 0.5 + 0.5) * w;
+        const ay = (-p.y * 0.5 + 0.5) * h;
+        const offX = ax >= w * 0.5 ? 56 : -56;
+        const offY = ay >= h * 0.5 ? 24 : -26;
+        items.push({
+          text: lbl.text,
+          color: lbl.color,
+          ax,
+          ay,
+          bx: Math.max(76, Math.min(w - 76, ax + offX)),
+          by: Math.max(24, Math.min(h - 24, ay + offY)),
+          bw: Math.max(85, lbl.text.length * 6.4 + 16),
+          bh: 24
+        });
+      });
+
+      for (let it = 0; it < 5; it++) {
+        for (let i = 0; i < items.length; i++) {
+          for (let j = i + 1; j < items.length; j++) {
+            const a = items[i], b = items[j];
+            const ox = (a.bw + b.bw) * 0.5 + 8 - Math.abs(a.bx - b.bx);
+            const oy = (a.bh + b.bh) * 0.5 + 6 - Math.abs(a.by - b.by);
+            if (ox > 0 && oy > 0) {
+              const shift = oy * 0.55;
+              if (a.by <= b.by) { a.by -= shift; b.by += shift; }
+              else { a.by += shift; b.by -= shift; }
+              a.by = Math.max(24, Math.min(h - 24, a.by));
+              b.by = Math.max(24, Math.min(h - 24, b.by));
+            }
+          }
+        }
+      }
+
+      let svgStr = '', htmlStr = '';
+      items.forEach((it) => {
+        svgStr += `<line x1="${it.ax.toFixed(1)}" y1="${it.ay.toFixed(1)}" x2="${it.bx.toFixed(1)}" y2="${it.by.toFixed(1)}" stroke="${it.color}" stroke-width="1.4" stroke-opacity="0.82" />`;
+        svgStr += `<circle cx="${it.ax.toFixed(1)}" cy="${it.ay.toFixed(1)}" r="3.6" fill="${it.color}" stroke="#FAF6EB" stroke-width="1.4" />`;
+        htmlStr += `<div class="badge-3d" style="left:${it.bx.toFixed(1)}px; top:${it.by.toFixed(1)}px; border-left-color:${it.color};">${it.text}</div>`;
+      });
+      svg.innerHTML = svgStr;
+      badges.innerHTML = htmlStr;
+    }
+
+    // ============================================================================
+    // 10. ANTARMUKA: TAB MODUL, SUBMENU, KONTROL KIRI, TELEMETRI & PENJELASAN KANAN
+    // ============================================================================
+    function renderTabs() {
+      const mNav = document.getElementById('main-module-tabs');
+      mNav.innerHTML = MODULES.map(m => `
+        <button data-mod="${m.id}" class="tab-modul px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold cursor-pointer ${m.id === state.modId ? 'active' : ''}">
+          ${m.title}
+        </button>
+      `).join('');
+
+      mNav.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mod = MODULES.find(x => x.id === btn.dataset.mod);
+          if (!mod) return;
+          state.modId = mod.id;
+          state.subId = mod.submenus[0].id;
+          renderTabs();
+          renderLeftControls();
+          buildSubmenuScene();
+        });
+      });
+
+      const curMod = MODULES.find(m => m.id === state.modId);
+      const sNav = document.getElementById('submenu-tabs');
+      sNav.innerHTML = curMod.submenus.map(sm => `
+        <button data-sub="${sm.id}" class="tab-sub px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${sm.id === state.subId ? 'active' : ''}">
+          ${sm.name}
+        </button>
+      `).join('');
+
+      sNav.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.subId = btn.dataset.sub;
+          renderTabs();
+          renderLeftControls();
+          buildSubmenuScene();
+        });
+      });
+    }
+
+    function sliderHTML(id, label, min, max, step, valDisplay, unit) {
+      return `
+        <div class="bg-[#FAF6EB] border border-[#D5C9B1] rounded-lg p-2">
+          <div class="flex items-center justify-between text-[11px] mb-1">
+            <span class="font-semibold text-[#2B2620]">${label}</span>
+            <span id="val-${id}" class="font-mono-si font-bold text-[#B85233]">${valDisplay}${unit}</span>
+          </div>
+          <input id="sl-${id}" type="range" min="${min}" max="${max}" step="${step}" value="${valDisplay}"
+                 class="w-full h-1.5 bg-[#E2D8C3] rounded-lg accent-[#2F6B4F] cursor-pointer" />
+        </div>
+      `;
+    }
+
+    function attachSlider(id, paramKey, unit, isInt = false) {
+      const el = document.getElementById(`sl-${id}`);
+      const valEl = document.getElementById(`val-${id}`);
+      if (!el || !valEl) return;
+      el.addEventListener('input', () => {
+        const raw = isInt ? parseInt(el.value, 10) : parseFloat(el.value);
+        state.params[paramKey] = raw;
+        const stepAttr = el.step || '1';
+        const decimals = isInt ? 0 : (stepAttr.includes('.') ? stepAttr.split('.')[1].length : 1);
+        valEl.textContent = `${raw.toFixed(decimals)}${unit}`;
+        stepPhysics(0);
+        renderRightExplanation();
+      });
+    }
+
+    function renderLeftControls() {
+      const box = document.getElementById('context-controls');
+      const p = state.params;
+      const s = state.subId;
+
+      if (s === '1A') {
+        box.innerHTML =
+          sliderHTML('r_1a', 'Jarak Lengan r', 0.15, 0.60, 0.05, p.r_1a.toFixed(2), ' m') +
+          sliderHTML('F_1a', 'Gaya Tarik F', 10, 90, 5, p.F_1a, ' N') +
+          sliderHTML('phi_1a', 'Sudut Gaya φ', 0, 180, 5, p.phi_1a, '°');
+        attachSlider('r_1a', 'r_1a', ' m');
+        attachSlider('F_1a', 'F_1a', ' N', true);
+        attachSlider('phi_1a', 'phi_1a', '°', true);
+      } else if (s === '1B') {
+        box.innerHTML =
+          sliderHTML('A_1b', 'Besar Vektor A', 1.0, 4.0, 0.2, p.A_1b.toFixed(1), '') +
+          sliderHTML('B_1b', 'Besar Vektor B', 1.0, 4.0, 0.2, p.B_1b.toFixed(1), '') +
+          sliderHTML('theta_1b', 'Sudut Apit θ', 0, 180, 5, p.theta_1b, '°') +
+          `<div class="bg-[#FAF6EB] border border-[#D5C9B1] rounded-lg p-2">
+            <div class="text-[11px] font-semibold text-[#2B2620] mb-1">Mode Perkalian Silang</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button data-m="AxB" class="m1b py-1 rounded text-[11px] font-semibold border cursor-pointer ${p.mode_1b === 'AxB' ? 'bg-[#2F6B4F] text-[#FAF6EB] border-[#23523C]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#C8BA9E]'}">A × B</button>
+              <button data-m="BxA" class="m1b py-1 rounded text-[11px] font-semibold border cursor-pointer ${p.mode_1b === 'BxA' ? 'bg-[#7A4B7E] text-[#FAF6EB] border-[#5B355E]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#C8BA9E]'}">B × A</button>
+              <button data-m="both" class="m1b py-1 rounded text-[11px] font-semibold border cursor-pointer ${p.mode_1b === 'both' ? 'bg-[#B85233] text-[#FAF6EB] border-[#964026]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#C8BA9E]'}">Keduanya</button>
+            </div>
+          </div>`;
+        attachSlider('A_1b', 'A_1b', '');
+        attachSlider('B_1b', 'B_1b', '');
+        attachSlider('theta_1b', 'theta_1b', '°', true);
+        box.querySelectorAll('.m1b').forEach(b => b.addEventListener('click', () => {
+          state.params.mode_1b = b.dataset.m;
+          renderLeftControls();
+          renderRightExplanation();
+        }));
+      } else if (s === '2A') {
+        box.innerHTML =
+          `<div class="bg-[#FAF6EB] border border-[#D5C9B1] rounded-lg p-2">
+            <div class="text-[11px] font-semibold text-[#2B2620] mb-1">Jenis Lintasan Partikel</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button data-pt="straight" class="pt2a py-1.5 rounded text-[11px] font-semibold border cursor-pointer ${p.path_2a === 'straight' ? 'bg-[#B85233] text-[#FAF6EB] border-[#964026]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#C8BA9E]'}">Gerak Lurus</button>
+              <button data-pt="circular" class="pt2a py-1.5 rounded text-[11px] font-semibold border cursor-pointer ${p.path_2a === 'circular' ? 'bg-[#2F6B4F] text-[#FAF6EB] border-[#23523C]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#C8BA9E]'}">Gerak Melingkar</button>
+            </div>
+          </div>` +
+          sliderHTML('m_2a', 'Massa Partikel m', 0.5, 5.0, 0.5, p.m_2a.toFixed(1), ' kg') +
+          sliderHTML('v_2a', 'Laju Linear v', 1.0, 6.0, 0.5, p.v_2a.toFixed(1), ' m/s') +
+          sliderHTML('d_2a', p.path_2a === 'straight' ? 'Jarak Tegak Lurus d' : 'Radius Orbit r', 0.8, 3.2, 0.2, p.d_2a.toFixed(1), ' m');
+        attachSlider('m_2a', 'm_2a', ' kg');
+        attachSlider('v_2a', 'v_2a', ' m/s');
+        attachSlider('d_2a', 'd_2a', ' m');
+        box.querySelectorAll('.pt2a').forEach(b => b.addEventListener('click', () => {
+          state.params.path_2a = b.dataset.pt;
+          renderLeftControls();
+          renderRightExplanation();
+        }));
+      } else if (s === '2B') {
+        box.innerHTML =
+          sliderHTML('m_2b', 'Massa Peseluncur m', 35, 90, 5, p.m_2b, ' kg') +
+          sliderHTML('v_2b', 'Laju Luncur v', 1.5, 7.0, 0.5, p.v_2b.toFixed(1), ' m/s') +
+          sliderHTML('d_2b', 'Jarak Lengan d', 0.8, 3.0, 0.2, p.d_2b.toFixed(1), ' m') +
+          `<label class="flex items-center justify-between bg-[#FAF6EB] border border-[#D5C9B1] rounded-lg p-2 text-[11.5px] font-semibold cursor-pointer">
+            <span>Raih Tiang &amp; Berayun</span>
+            <input id="chk-grab2b" type="checkbox" ${p.grab_2b ? 'checked' : ''} class="w-4 h-4 accent-[#2F6B4F] cursor-pointer" />
+          </label>`;
+        attachSlider('m_2b', 'm_2b', ' kg', true);
+        attachSlider('v_2b', 'v_2b', ' m/s');
+        attachSlider('d_2b', 'd_2b', ' m');
+        document.getElementById('chk-grab2b').addEventListener('change', (e) => {
+          state.params.grab_2b = e.target.checked;
+          if (sceneRefs) sceneRefs.phase = -4.4;
+          renderRightExplanation();
+        });
+      } else if (s === '3A') {
+        box.innerHTML =
+          `<div class="bg-[#FAF6EB] border border-[#D5C9B1] rounded-lg p-2">
+            <div class="text-[11px] font-semibold text-[#2B2620] mb-1">Geometri Benda Tegar</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button data-sh="disk" class="sh3a py-1 rounded text-[10.5px] font-semibold border cursor-pointer ${p.shape_3a === 'disk' ? 'bg-[#2F6B4F] text-[#FAF6EB] border-[#23523C]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#C8BA9E]'}">Cakram (½MR²)</button>
+              <button data-sh="ring" class="sh3a py-1 rounded text-[10.5px] font-semibold border cursor-pointer ${p.shape_3a === 'ring' ? 'bg-[#2F6B4F] text-[#FAF6EB] border-[#23523C]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#C8BA9E]'}">Cincin (MR²)</button>
+              <button data-sh="sphere" class="sh3a py-1 rounded text-[10.5px] font-semibold border cursor-pointer ${p.shape_3a === 'sphere' ? 'bg-[#2F6B4F] text-[#FAF6EB] border-[#23523C]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#C8BA9E]'}">Bola (⅖MR²)</button>
+              <button data-sh="rod" class="sh3a py-1 rounded text-[10.5px] font-semibold border cursor-pointer ${p.shape_3a === 'rod' ? 'bg-[#2F6B4F] text-[#FAF6EB] border-[#23523C]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#C8BA9E]'}">Batang (⅓MR²)</button>
+            </div>
+          </div>` +
+          sliderHTML('M_3a', 'Massa Benda M', 1.0, 10.0, 0.5, p.M_3a.toFixed(1), ' kg') +
+          sliderHTML('R_3a', 'Jari-jari R', 0.8, 2.0, 0.1, p.R_3a.toFixed(1), ' m') +
+          sliderHTML('w_3a', 'Kecepatan Sudut ω', 0.5, 7.0, 0.5, p.w_3a.toFixed(1), ' rad/s');
+        attachSlider('M_3a', 'M_3a', ' kg');
+        attachSlider('R_3a', 'R_3a', ' m');
+        attachSlider('w_3a', 'w_3a', ' rad/s');
+        box.querySelectorAll('.sh3a').forEach(b => b.addEventListener('click', () => {
+          state.params.shape_3a = b.dataset.sh;
+          renderLeftControls();
+          buildSubmenuScene();
+        }));
+      } else if (s === '3B') {
+        box.innerHTML =
+          sliderHTML('tilt_3b', 'Kemiringan Batang α', 0, 90, 5, p.tilt_3b, '°') +
+          sliderHTML('m_3b', 'Massa Bola Ujung m', 0.5, 4.0, 0.5, p.m_3b.toFixed(1), ' kg') +
+          sliderHTML('r_3b', 'Setengah Panjang r', 0.8, 2.0, 0.1, p.r_3b.toFixed(1), ' m') +
+          sliderHTML('w_3b', 'Kecepatan Sudut ω', 0.5, 5.0, 0.5, p.w_3b.toFixed(1), ' rad/s');
+        attachSlider('tilt_3b', 'tilt_3b', '°', true);
+        attachSlider('m_3b', 'm_3b', ' kg');
+        attachSlider('r_3b', 'r_3b', ' m');
+        attachSlider('w_3b', 'w_3b', ' rad/s');
+      } else if (s === '4A') {
+        box.innerHTML =
+          sliderHTML('rArm_4a', 'Rentangan Lengan r', 0.22, 0.90, 0.02, p.rArm_4a.toFixed(2), ' m') +
+          sliderHTML('mDumb_4a', 'Massa Beban Tangan', 1.0, 6.0, 0.5, p.mDumb_4a.toFixed(1), ' kg') +
+          `<div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-in4a" class="py-1.5 px-2 rounded-lg bg-[#B85233] hover:bg-[#994127] text-[#FAF6EB] text-[11px] font-semibold cursor-pointer">Tarik Lengan</button>
+            <button id="btn-out4a" class="py-1.5 px-2 rounded-lg bg-[#2F6B4F] hover:bg-[#23523C] text-[#FAF6EB] text-[11px] font-semibold cursor-pointer">Rentangkan</button>
+          </div>`;
+        attachSlider('rArm_4a', 'rArm_4a', ' m');
+        attachSlider('mDumb_4a', 'mDumb_4a', ' kg');
+        document.getElementById('btn-in4a').addEventListener('click', () => {
+          state.params.rArm_4a = 0.24;
+          renderLeftControls();
+          renderRightExplanation();
+        });
+        document.getElementById('btn-out4a').addEventListener('click', () => {
+          state.params.rArm_4a = 0.88;
+          renderLeftControls();
+          renderRightExplanation();
+        });
+      } else if (s === '4B') {
+        box.innerHTML =
+          sliderHTML('I1_4b', 'Inersia Cakram Bawah I₁', 1.5, 8.0, 0.5, p.I1_4b.toFixed(1), ' kg·m²') +
+          sliderHTML('I2_4b', 'Inersia Cakram Atas I₂', 1.0, 6.0, 0.5, p.I2_4b.toFixed(1), ' kg·m²') +
+          sliderHTML('w1_4b', 'Kecepatan Awal ω₁', 1.5, 7.0, 0.5, p.w1_4b.toFixed(1), ' rad/s') +
+          `<button id="btn-drop4b" class="w-full py-2 px-3 rounded-lg bg-[#B85233] hover:bg-[#994127] text-[#FAF6EB] text-xs font-bold shadow-xs cursor-pointer">
+            ${p.dropped_4b ? '↺ Angkat Cakram Atas' : '⬇ Jatuhkan Cakram Atas'}
+          </button>`;
+        attachSlider('I1_4b', 'I1_4b', ' kg·m²');
+        attachSlider('I2_4b', 'I2_4b', ' kg·m²');
+        attachSlider('w1_4b', 'w1_4b', ' rad/s');
+        document.getElementById('btn-drop4b').addEventListener('click', () => {
+          state.params.dropped_4b = !state.params.dropped_4b;
+          if (!state.params.dropped_4b) state.params.dropProg_4b = 0;
+          renderLeftControls();
+          renderRightExplanation();
+        });
+      } else if (s === '4C') {
+        box.innerHTML =
+          sliderHTML('v_4c', 'Kelajuan Motor v', 12, 42, 2, p.v_4c, ' m/s') +
+          sliderHTML('lean_4c', 'Sudut Kemiringan θ', 5, 48, 1, p.lean_4c, '°');
+        attachSlider('v_4c', 'v_4c', ' m/s', true);
+        attachSlider('lean_4c', 'lean_4c', '°', true);
+      } else if (s === '5A') {
+        box.innerHTML =
+          sliderHTML('wSpin_5a', 'Kecepatan Roda Gila ω', 18, 90, 2, p.wSpin_5a, ' rad/s') +
+          sliderHTML('r_5a', 'Panjang Lengan Poros r', 0.10, 0.30, 0.02, p.r_5a.toFixed(2), ' m') +
+          sliderHTML('M_5a', 'Massa Rotor M', 0.8, 3.0, 0.2, p.M_5a.toFixed(1), ' kg');
+        attachSlider('wSpin_5a', 'wSpin_5a', ' rad/s', true);
+        attachSlider('r_5a', 'r_5a', ' m');
+        attachSlider('M_5a', 'M_5a', ' kg');
+      } else if (s === '5B') {
+        box.innerHTML =
+          sliderHTML('wSpin_5b', 'Kecepatan Spin Gasing ω', 18, 80, 2, p.wSpin_5b, ' rad/s') +
+          sliderHTML('tilt_5b', 'Sudut Kemiringan θ', 8, 40, 2, p.tilt_5b, '°') +
+          sliderHTML('nut_5b', 'Amplitudo Nutasi', 0, 12, 1, p.nut_5b, '°');
+        attachSlider('wSpin_5b', 'wSpin_5b', ' rad/s', true);
+        attachSlider('tilt_5b', 'tilt_5b', '°', true);
+        attachSlider('nut_5b', 'nut_5b', '°', true);
+      }
+    }
+
+    function renderTelemetryPills(pills) {
+      const strip = document.getElementById('telemetry-strip');
+      strip.innerHTML = pills.map(it => `
+        <div class="px-2 py-0.5 rounded border text-[11px] flex items-center gap-1 ${it.hi ? 'bg-[#2F6B4F] text-[#FAF6EB] border-[#23523C]' : 'bg-[#F4EFE0] text-[#2B2620] border-[#D5C9B1]'}">
+          <span class="${it.hi ? 'text-[#DCEADE]' : 'text-[#5C5346]'} font-medium">${it.k}:</span>
+          <span class="font-mono-si font-bold">${it.v}</span>
+        </div>
+      `).join('');
+    }
+
+    // ============================================================================
+    // 11. PENJELASAN KONSEP & ANALISIS PROSES DINAMIS (BLOCK KANAN)
+    // ============================================================================
+    function renderRightExplanation() {
+      const box = document.getElementById('explanation-content');
+      const p = state.params;
+      const s = state.subId;
+
+      let title = '', eq = '', liveStep = '', concept = '', pitfall = '', rhr = '';
+
+      if (s === '1A') {
+        const rad = (p.phi_1a * Math.PI) / 180;
+        const d = p.r_1a * Math.sin(rad);
+        const tau = p.r_1a * p.F_1a * Math.sin(rad);
+        title = 'Torsi sebagai Perkalian Silang Vektor';
+        eq = `<span class="vec">τ</span> = <span class="vec">r</span> × <span class="vec">F</span> &nbsp;|&nbsp; τ = r F sin φ = F · d`;
+        liveStep = p.phi_1a === 0 || p.phi_1a === 180
+          ? `<strong>Sudut φ = ${p.phi_1a}° (Sejajar Lengan):</strong> Garis kerja gaya tepat menembus poros baut O sehingga lengan momen <strong>d = ${p.r_1a.toFixed(2)} × sin(${p.phi_1a}°) = 0 m</strong>. Akibatnya torsi <strong>τ = 0 N·m</strong> — kunci pas tidak memutar baut sama sekali.`
+          : `<strong>Perhitungan Langkah demi Langkah:</strong><br>• Lengan momen: d = r sin φ = ${p.r_1a.toFixed(2)} × sin(${p.phi_1a}°) = <strong>${d.toFixed(3)} m</strong><br>• Besar torsi: τ = F · d = ${p.F_1a} × ${d.toFixed(3)} = <strong>${tau.toFixed(2)} N·m</strong> mengarah ke <strong>+z (+k̂)</strong>.`;
+        concept = `Torsi mengukur kecenderungan gaya untuk memutar benda tegar terhadap poros O. Hanya komponen gaya yang tegak lurus lengan (<span class="vec">F</span> sin φ) yang menghasilkan efek putar.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Hasil <span class="vec">r</span> × <span class="vec">F</span> adalah <em>vektor</em> yang tegak lurus bidang kunci pas (bukan skalar), dan satuan N·m pada torsi tidak pernah ditulis sebagai Joule (J).`;
+        rhr = `Arahkan jari tangan kanan dari poros ke ujung kunci (<span class="vec">r</span>), lalu tekuk menuju arah tarik <span class="vec">F</span>; ibu jari menunjuk arah vektor torsi <span class="vec">τ</span>.`;
+      }
+
+      else if (s === '1B') {
+        const area = p.A_1b * p.B_1b * Math.sin((p.theta_1b * Math.PI) / 180);
+        title = 'Jajargenjang Cross Product & Sifat Antikomutatif';
+        eq = `|<span class="vec">A</span> × <span class="vec">B</span>| = A B sin θ &nbsp;|&nbsp; <span class="vec">A</span> × <span class="vec">B</span> = −(<span class="vec">B</span> × <span class="vec">A</span>)`;
+        liveStep = `• Luas jajargenjang = ${p.A_1b.toFixed(1)} × ${p.B_1b.toFixed(1)} × sin(${p.theta_1b}°) = <strong>${area.toFixed(2)}</strong>.<br>• Mode aktif: <strong>${p.mode_1b === 'BxA' ? 'B × A mengarah ke −z (−k̂)' : (p.mode_1b === 'both' ? 'A × B (+k̂) berlawanan 180° dengan B × A (−k̂)' : 'A × B mengarah ke +z (+k̂)')}</strong>.`;
+        concept = `Secara geometris, besar perkalian silang dua vektor sama persis dengan luas jajargenjang yang dibentuk oleh kedua vektor tersebut.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Urutan perkalian silang tidak boleh ditukar! Membalik urutan (<span class="vec">B</span> × <span class="vec">A</span>) membalik tanda dan arah vektor hasil sebesar 180°.`;
+        rhr = `Gulung keempat jari tangan kanan dari vektor pertama menuju vektor kedua melalui sudut terkecil θ; ibu jari menunjuk arah hasil kali silang.`;
+      }
+
+      else if (s === '2A') {
+        const L = p.m_2a * p.v_2a * p.d_2a;
+        title = 'Momentum Sudut Partikel Lurus vs Melingkar';
+        eq = `<span class="vec">L</span> = <span class="vec">r</span> × <span class="vec">p</span> &nbsp;|&nbsp; L = m v r sin φ`;
+        liveStep = p.path_2a === 'straight'
+          ? `<strong>Gerak Lurus Beraturan:</strong> Meskipun lintasan partikel berupa garis lurus, jarak tegak lurus ke poros O selalu tetap <strong>d = r sin φ = ${p.d_2a.toFixed(1)} m</strong>. Maka <strong>L = ${p.m_2a.toFixed(1)} × ${p.v_2a.toFixed(1)} × ${p.d_2a.toFixed(1)} = ${L.toFixed(2)} kg·m²/s</strong> konstan sepanjang sumbu +z!`
+          : `<strong>Gerak Melingkar Beraturan:</strong> Vektor <span class="vec">r</span> selalu tegak lurus momentum linear <span class="vec">p</span> (φ = 90°), sehingga <strong>L = mvr = ${L.toFixed(2)} kg·m²/s</strong> menunjuk tetap ke +z.`;
+        concept = `Momentum sudut partikel selalu didefinisikan relatif terhadap titik acuan O yang dipilih. Jika garis lintasan lurus melewati titik O (d = 0), barulah L = 0.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Benda yang bergerak lurus tetap memiliki momentum sudut bukan nol terhadap titik poros mana pun yang tidak terletak pada garis lintasannya!`;
+        rhr = `Arahkan jari tangan kanan sepanjang vektor posisi <span class="vec">r</span> dari poros O ke partikel, lalu tekuk ke arah kecepatan/momentum <span class="vec">p</span>; ibu jari menunjuk arah <span class="vec">L</span>.`;
+      }
+
+      else if (s === '2B') {
+        const L = p.m_2b * p.v_2b * p.d_2b;
+        const w = p.v_2b / p.d_2b;
+        title = 'Peseluncur Es Menggapai Tiang';
+        eq = `L_awal = m v d &nbsp;→&nbsp; L_akhir = m (ω d) d = m v d`;
+        liveStep = `• Sebelum meraih tiang: L = ${p.m_2b} × ${p.v_2b.toFixed(1)} × ${p.d_2b.toFixed(1)} = <strong>${L.toFixed(0)} kg·m²/s</strong>.<br>• Saat meraih tiang pada jarak d = ${p.d_2b.toFixed(1)} m, gaya tarik tiang melewati pusat O (τ = 0) sehingga peseluncur berputar pada <strong>ω = v/d = ${w.toFixed(2)} rad/s</strong> dengan <strong>L tetap ${L.toFixed(0)} kg·m²/s</strong>.`;
+        concept = `Transisi mulus dari gerak translasi lurus ke gerak rotasi melingkar membuktikan kesatuan definisi <span class="vec">L</span> = <span class="vec">r</span> × <span class="vec">p</span>.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Gaya tarik lengan peseluncur pada tiang bukanlah torsi eksternal terhadap O karena garis kerjanya tepat melewati poros tiang O (<span class="vec">r</span> × <span class="vec">F</span> = 0).`;
+        rhr = `Lintasan melingkar berlawanan arah jarum jam (tampak atas) menghasilkan vektor momentum sudut <span class="vec">L</span> mengarah ke atas (+z).`;
+      }
+
+      else if (s === '3A') {
+        const names = { disk: 'Cakram Pejal (I = ½MR²)', ring: 'Cincin/Roda Gila (I = MR²)', sphere: 'Bola Pejal (I = ⅖MR²)', rod: 'Batang Tipis (I = ⅓MR²)' };
+        const fac = p.shape_3a === 'disk' ? 0.5 : (p.shape_3a === 'ring' ? 1.0 : (p.shape_3a === 'sphere' ? 0.4 : 1 / 3));
+        const I = fac * p.M_3a * p.R_3a * p.R_3a;
+        const L = I * p.w_3a;
+        title = 'Momentum Sudut Benda Tegar Simetris';
+        eq = `L_z = I ω &nbsp;|&nbsp; I = ∫ r² dm`;
+        liveStep = `• Geometri aktif: <strong>${names[p.shape_3a]}</strong>.<br>• Momen inersia: I = ${fac.toFixed(2)} × ${p.M_3a.toFixed(1)} × (${p.R_3a.toFixed(1)})² = <strong>${I.toFixed(2)} kg·m²</strong>.<br>• Momentum sudut: L_z = ${I.toFixed(2)} × ${p.w_3a.toFixed(1)} = <strong>${L.toFixed(2)} kg·m²/s</strong>.`;
+        concept = `Ketika benda tegar berotasi mengelilingi sumbu simetrinya, setiap partikel penyusunnya memberikan komponen L_z = mᵢrᵢ²ω sehingga totalnya L_z = Iω.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Cincin/roda gila memiliki momen inersia dan momentum sudut <strong>2 kali lebih besar</strong> daripada cakram pejal bermassa dan berjari-jari sama karena seluruh massanya berada di tepi luar R.`;
+        rhr = `Lipat jari tangan kanan mengikuti arah putaran benda tegar; ibu jari menunjuk arah <span class="vec">ω</span> sekaligus arah <span class="vec">L</span>.`;
+      }
+
+      else if (s === '3B') {
+        const alpha = (p.tilt_3b * Math.PI) / 180;
+        const Lmag = 2 * p.m_3b * p.r_3b * p.r_3b * p.w_3b * Math.sin(alpha);
+        const tau = p.w_3b * Lmag * Math.cos(alpha);
+        title = 'Sumbu Simetri vs Batang Miring';
+        eq = `Σ<span class="vec">τ</span>_ext = d<span class="vec">L</span> / dt &nbsp;(jika <span class="vec">L</span> tidak sejajar <span class="vec">ω</span>)`;
+        liveStep = (p.tilt_3b === 0 || p.tilt_3b === 90)
+          ? `<strong>Rotasi Sumbu Simetri (α = ${p.tilt_3b}°):</strong> Vektor <span class="vec">L</span> sejajar dengan <span class="vec">ω</span> (atau nol saat α=0°), arah <span class="vec">L</span> tetap konstan sehingga torsi bantalan poros <strong>τ = 0 N·m</strong>.`
+          : `<strong>Batang Miring (α = ${p.tilt_3b}°):</strong> Vektor <span class="vec">ω</span> menunjuk vertikal (+z), tetapi <span class="vec">L</span> tegak lurus batang! Saat batang berputar, ujung <span class="vec">L</span> menyapu kerucut sehingga bantalan poros wajib menahan torsi berputar sebesar <strong>τ = ${tau.toFixed(2)} N·m</strong>.`;
+        concept = `Persamaan vektor <span class="vec">L</span> = I<span class="vec">ω</span> hanya berlaku jika sumbu rotasi adalah sumbu simetri utama benda. Pada benda miring/tidak seimbang, <span class="vec">L</span> dan <span class="vec">ω</span> berbeda arah.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Jangan mengira <span class="vec">L</span> selalu searah dengan <span class="vec">ω</span>! Ketidaksejajaran inilah penyebab ban mobil yang tidak seimbang bergetar hebat pada kecepatan tinggi.`;
+        rhr = `Pada tiap bola ujung, <span class="vec">r</span> × <span class="vec">p</span> menghasilkan vektor <span class="vec">L</span> yang miring tegak lurus terhadap batang.`;
+      }
+
+      else if (s === '4A') {
+        const I = 1.4 + 2 * p.mDumb_4a * p.rArm_4a * p.rArm_4a;
+        const w = p.L0_4a / I;
+        const K = 0.5 * I * w * w;
+        title = 'Kekekalan Momentum Sudut: Penari Es';
+        eq = `Iᵢ ωᵢ = I_f ω_f = L (konstan) &nbsp;|&nbsp; K_R = L² / (2I)`;
+        liveStep = `• Jarak lengan saat ini: <strong>r = ${p.rArm_4a.toFixed(2)} m</strong> → Momen inersia <strong>I = ${I.toFixed(2)} kg·m²</strong>.<br>• Karena Στ_ext = 0, L tetap <strong>${p.L0_4a.toFixed(1)} kg·m²/s</strong>, sehingga kecepatan sudut menjadi <strong>ω = ${w.toFixed(2)} rad/s</strong> dan energi kinetik rotasi <strong>K_R = ${K.toFixed(1)} J</strong>.`;
+        concept = `Pada sistem terisolasi tanpa torsi eksternal neto, momentum sudut total sistem selalu kekal meskipun distribusi massa internalnya berubah.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Saat penari menarik lengan ke dalam, momentum sudut L <em>konstan</em>, tetapi energi kinetik rotasi K_R <em>bertambah</em> karena otot melakukan usaha internal saat menarik beban melawan gaya sentrifugal.`;
+        rhr = `Baik saat lengan terentang maupun terlipat, arah putaran tetap sehingga vektor <span class="vec">L</span> tidak berubah panjang maupun arahnya.`;
+      }
+
+      else if (s === '4B') {
+        const L0 = p.I1_4b * p.w1_4b;
+        const wf = L0 / (p.I1_4b + p.I2_4b);
+        const Ki = 0.5 * p.I1_4b * p.w1_4b * p.w1_4b;
+        const Kf = 0.5 * (p.I1_4b + p.I2_4b) * wf * wf;
+        title = 'Tumbukan Inelastis Rotasi Dua Cakram';
+        eq = `I₁ ω₁ = (I₁ + I₂) ω_f &nbsp;⇒&nbsp; ω_f = I₁ ω₁ / (I₁ + I₂)`;
+        liveStep = p.dropped_4b
+          ? `<strong>Setelah Menyatu:</strong> ω_f = (${p.I1_4b.toFixed(1)} × ${p.w1_4b.toFixed(1)}) / (${p.I1_4b.toFixed(1)} + ${p.I2_4b.toFixed(1)}) = <strong>${wf.toFixed(2)} rad/s</strong>. Energi kinetik berkurang sebesar <strong>${(Ki - Kf).toFixed(1)} J</strong> menjadi panas gesekan antar cakram.`
+          : `<strong>Sebelum Dijatuhkan:</strong> L_awal = ${p.I1_4b.toFixed(1)} × ${p.w1_4b.toFixed(1)} = <strong>${L0.toFixed(1)} kg·m²/s</strong>. Klik <em>Jatuhkan Cakram Atas</em> untuk mengamati penyatuan kedua cakram.`;
+        concept = `Gaya gesek antar kedua permukaan cakram merupakan gaya internal sistem gabungan, sehingga torsi internal saling meniadakan dan L_tot kekal.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Tumbukan inelastis rotasi melestarikan momentum sudut total (L_i = L_f), tetapi <em>tidak</em> melestarikan energi kinetik mekanik (K_f < K_i).`;
+        rhr = `Kedua cakram berputar pada sumbu vertikal yang sama sehingga vektor <span class="vec">L</span> total tetap mengarah ke +z.`;
+      }
+
+      else if (s === '4C') {
+        title = 'Pembalap Motor Miring di Tikungan';
+        eq = `<span class="vec">τ</span> = d<span class="vec">L</span> / dt`;
+        liveStep = `• Pada kelajuan <strong>v = ${p.v_4c} m/s</strong> dan kemiringan <strong>θ = ${p.lean_4c}°</strong>, komponen berat dan gaya kontak aspal menghasilkan torsi horizontal <span class="vec">τ</span> yang tegak lurus vektor momentum sudut roda <span class="vec">L</span>.<br>• Perubahan arah vektor <span class="vec">L</span> secara kontinu membelokkan lintasan motor mengikuti tikungan.`;
+        concept = `Memiringkan sepeda motor menciptakan torsi gravitasi-normal yang mengarahkan perubahan momentum sudut roda.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Motor berbelok di tikungan cepat bukan sekadar karena memutar setang, melainkan karena torsi akibat kemiringan θ mengubah arah vektor <span class="vec">L</span> roda yang berputar cepat.`;
+        rhr = `Roda yang berputar maju memiliki vektor <span class="vec">L</span> menunjuk ke kiri pembalap (ke dalam tikungan); torsi <span class="vec">τ</span> mengarah ke depan sehingga d<span class="vec">L</span> membelokkan roda ke kiri.`;
+      }
+
+      else if (s === '5A') {
+        const L = p.I_5a * p.wSpin_5a;
+        const tau = p.M_5a * 9.8 * p.r_5a;
+        const wp = tau / L;
+        title = 'Presesi Giroskop Berporos';
+        eq = `ω_p = (M g r) / (I ω)`;
+        liveStep = `• Torsi gravitasi: τ = ${p.M_5a.toFixed(1)} × 9,8 × ${p.r_5a.toFixed(2)} = <strong>${tau.toFixed(2)} N·m</strong>.<br>• Momentum sudut spin: L = ${p.I_5a} × ${p.wSpin_5a} = <strong>${L.toFixed(3)} kg·m²/s</strong>.<br>• Laju presesi horizontal: ω_p = ${tau.toFixed(2)} / ${L.toFixed(3)} = <strong>${wp.toFixed(2)} rad/s</strong>.`;
+        concept = `Karena torsi gravitasi <span class="vec">τ</span> = <span class="vec">r</span> × M<span class="vec">g</span> selalu tegak lurus terhadap <span class="vec">L</span>, pertambahan d<span class="vec">L</span> = <span class="vec">τ</span> dt hanya mengubah <em>arah</em> <span class="vec">L</span> secara horizontal tanpa menjatuhkan rotor.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Mempercepat putaran roda gila (ω makin besar) justru membuat giroskop berpresesi <strong>lebih lambat</strong> (ω_p ∝ 1/ω) dan semakin stabil!`;
+        rhr = `Ibu jari ke arah poros rotor (<span class="vec">L</span>), dorongan torsi d<span class="vec">L</span> mengarah horizontal tangensial sehingga poros berputar melingkar berlawanan arah jarum jam.`;
+      }
+
+      else if (s === '5B') {
+        const wp = 28 / Math.max(12, p.wSpin_5b);
+        title = 'Gasing Tradisional & Stabilitas Spin';
+        eq = `ω_p ≈ (M g r) / (I ω_spin) &nbsp;|&nbsp; θ(t) = θ₀ + A sin(ω_nut t)`;
+        liveStep = `• Spin cepat <strong>ω_spin = ${p.wSpin_5b} rad/s</strong> menjaga gasing tetap tegak melawan torsi gravitasi pada kemiringan rata-rata <strong>θ = ${p.tilt_5b}°</strong>.<br>• Jejak kurva merah bata di ujung atas memperlihatkan gabungan gerak melingkar <strong>presesi (ω_p = ${wp.toFixed(2)} rad/s)</strong> dan anggukan <strong>nutasi (±${p.nut_5b}°)</strong>.`;
+        concept = `Gasing yang berputar cepat mempertahankan arah sumbu momentum sudutnya (<span class="vec">L</span>) dan merespons torsi gravitasi dengan presesi kerucut mengelilingi garis vertikal.`;
+        pitfall = `<strong>Cegah Miskonsepsi:</strong> Gasing tidak berdiri tegak karena hilangnya gravitasi, melainkan karena besarnya L = Iω membuat perubahan sudut akibat torsi gravitasi dialihkan menjadi presesi melingkar.`;
+        rhr = `Putaran gasing berlawanan arah jarum jam (dilihat dari atas) menghasilkan vektor <span class="vec">L</span> mengarah sepanjang tangkai gasing ke atas.`;
+      }
+
+      box.innerHTML = `
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-[#2B2620] leading-snug">${title}</h3>
+
+          <div class="bg-[#F4EFE0] border border-[#D5C9B1] rounded-lg px-2.5 py-2 text-center font-mono-si text-[11px] font-bold text-[#2F6B4F]">
+            ${eq}
+          </div>
+
+          <!-- Kotak Sinkronisasi Real-Time dengan Kontrol Kiri -->
+          <div class="bg-[#F2E8DF] border-l-4 border-[#B85233] rounded-r-lg p-2.5">
+            <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#B85233] mb-1">Analisis Perubahan Proses Aktif</div>
+            <p class="text-[11.5px] text-[#2B2620] leading-relaxed">${liveStep}</p>
+          </div>
+
+          <!-- Konsep Utama Bab 11 -->
+          <div class="bg-[#FAF6EB] border border-[#D5C9B1] rounded-lg p-2.5">
+            <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#2F6B4F] mb-1">Konsep Fisika</div>
+            <p class="text-[11.5px] text-[#463E34] leading-relaxed">${concept}</p>
+          </div>
+
+          <!-- Cegah Miskonsepsi -->
+          <div class="bg-[#F7ECE6] border border-[#DFC0B0] rounded-lg p-2.5">
+            <p class="text-[11px] text-[#5E2E1E] leading-relaxed">${pitfall}</p>
+          </div>
+
+          <!-- Panduan Aturan Tangan Kanan -->
+          <div class="bg-[#E7EFE8] border border-[#C2D4C5] rounded-lg p-2.5">
+            <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#2F6B4F] mb-0.5">Aturan Tangan Kanan</div>
+            <p class="text-[11px] text-[#264736] leading-relaxed">${rhr}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // 12. EVENT BINDING KONTROL GLOBAL & LOOP UTAMA
+    // ============================================================================
+    function bindGlobalControls() {
+      const btnPlay = document.getElementById('btn-play');
+      const sym = document.getElementById('play-symbol');
+      const lbl = document.getElementById('play-label');
+      const pill = document.getElementById('sim-status-pill');
+
+      const syncStatusPill = () => {
+        if (state.playing) {
+          sym.textContent = '⏸';
+          lbl.textContent = 'Jeda';
+          pill.textContent = `Aktif (${state.speed}x)`;
+          pill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E7EFE8] text-[#2F6B4F] border border-[#B8D1BE]';
+        } else {
+          sym.textContent = '▶';
+          lbl.textContent = 'Putar';
+          pill.textContent = `Dijeda (${state.speed}x)`;
+          pill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F2E8DF] text-[#B85233] border border-[#DFB9A6]';
+        }
+      };
+
+      btnPlay.addEventListener('click', () => {
+        state.playing = !state.playing;
+        syncStatusPill();
+      });
+
+      document.getElementById('btn-step').addEventListener('click', () => {
+        state.playing = false;
+        syncStatusPill();
+        const stepDt = 0.045 * state.speed;
+        state.time += stepDt;
+        stepPhysics(stepDt);
+        renderRightExplanation();
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        buildSubmenuScene();
+        renderLeftControls();
+      });
+
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.speed = parseFloat(btn.dataset.speed);
+          document.querySelectorAll('.speed-btn').forEach(b => {
+            b.className = 'speed-btn py-1 rounded text-[11px] font-mono-si font-semibold border border-[#C8BA9E] bg-[#FAF6EB] text-[#2B2620] cursor-pointer';
+          });
+          btn.className = 'speed-btn py-1 rounded text-[11px] font-mono-si font-semibold border border-[#964026] bg-[#B85233] text-[#FAF6EB] cursor-pointer';
+          syncStatusPill();
+        });
+      });
+
+      document.getElementById('chk-vec-r').addEventListener('change', e => state.showVecR = e.target.checked);
+      document.getElementById('chk-vec-fp').addEventListener('change', e => state.showVecFP = e.target.checked);
+      document.getElementById('chk-vec-tauw').addEventListener('change', e => state.showVecTauW = e.target.checked);
+      document.getElementById('chk-vec-L').addEventListener('change', e => state.showVecL = e.target.checked);
+      document.getElementById('chk-helpers').addEventListener('change', e => state.showHelpers = e.target.checked);
+      document.getElementById('chk-labels').addEventListener('change', e => state.showLabels = e.target.checked);
+
+      document.querySelectorAll('.cam-preset').forEach(btn => {
+        btn.addEventListener('click', () => applyCameraPreset(btn.dataset.cam));
+      });
+
+      const cycleNextPhoto = () => {
+        const list = photoGalleryCache[state.subId] || [];
+        if (list.length > 0) {
+          currentPhotoIndex = (currentPhotoIndex + 1) % list.length;
+          displayCurrentPhoto(state.subId, 0);
+        } else {
+          loadRealPhotosForSubmenu(state.subId);
+        }
+      };
+
+      document.getElementById('btn-next-photo').addEventListener('click', cycleNextPhoto);
+      document.getElementById('btn-modal-next').addEventListener('click', cycleNextPhoto);
+
+      const modal = document.getElementById('photo-modal');
+      document.getElementById('btn-zoom-photo').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        syncModalPhoto();
+      });
+      document.getElementById('btn-close-modal').addEventListener('click', () => {
+        modal.classList.add('hidden');
+      });
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.add('hidden');
+      });
+
+      const btnMin = document.getElementById('btn-min-photo');
+      const bodyPhoto = document.getElementById('real-photo-body');
+      const widgetPhoto = document.getElementById('photo-widget');
+      btnMin.addEventListener('click', () => {
+        state.photoMinimized = !state.photoMinimized;
+        bodyPhoto.style.display = state.photoMinimized ? 'none' : 'block';
+        btnMin.textContent = state.photoMinimized ? 'Buka Foto (+)' : 'Perkecil (−)';
+        widgetPhoto.style.width = state.photoMinimized ? '265px' : '278px';
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(clock.getDelta(), 0.05);
+      const dt = state.playing ? rawDt * state.speed : 0;
+      if (state.playing) state.time += dt;
+
+      try {
+        stepPhysics(dt);
+        controls.update();
+        renderer.render(scene, camera);
+        renderLeaderLabels();
+      } catch (err) {
+        console.error('Kesalahan render simulasi:', err);
+      }
+    }
+
+    window.onload = function () {
+      initEngine();
+      bindGlobalControls();
+      renderTabs();
+      renderLeftControls();
+      buildSubmenuScene();
+      animate();
+    };
+  </script>
+</body>
+</html>
